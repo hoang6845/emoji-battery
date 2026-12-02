@@ -55,7 +55,7 @@
     <string name="pet_count">Prendi il tuo animale domestico (0/6)</string>
     <string name="add_new">＋\nAggiungi nuovo</string>
     <string name="choose_your_pet">Scegli il tuo animale domestico</string>
-    <string name="view_more">Visualizza altro ››</string>
+    <string name="view_more">Visualizza altro </string>
     <string name="pet_settings">Impostazioni per animali domestici</string>
     <string name="position">↕ Posizione</string>
     <string name="movement">〰 Movimento</string>

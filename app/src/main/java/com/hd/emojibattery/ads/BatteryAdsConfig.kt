@@ -19,6 +19,18 @@ object BatteryAdsConfig {
         private set
     var collapseIntervalMs = 15_000L
         private set
+    var interInAppIntervalMs = 15_000L
+        private set
+    private var lastInAppInterClosedAt: Long? = null
+
+    fun canShowInAppInter(): Boolean = lastInAppInterClosedAt?.let {
+        android.os.SystemClock.elapsedRealtime() - it >= interInAppIntervalMs
+    } ?: true
+
+    fun markInAppInterClosed() {
+        lastInAppInterClosedAt = android.os.SystemClock.elapsedRealtime()
+    }
+
     var nativePlacements: Set<String> = emptySet()
         private set
 
@@ -34,6 +46,11 @@ object BatteryAdsConfig {
             val configs = json.optJSONObject("configs") ?: JSONObject().also { json.put("configs", it) }
             configs.put("collapse_expand_interval_seconds", interval.asLong())
         }
+        val interInterval = remote.getValue("inter_in_app_interval_seconds")
+        if (interInterval.source == FirebaseRemoteConfig.VALUE_SOURCE_REMOTE) {
+            val configs = json.optJSONObject("configs") ?: JSONObject().also { json.put("configs", it) }
+            configs.put("inter_in_app_interval_seconds", interInterval.asLong())
+        }
         json.toString().also { parse(it) }
     }.getOrNull()
 
@@ -47,6 +64,8 @@ object BatteryAdsConfig {
         splashLoadingTimeMs = snapshot.preloadLoadingTime(9_000L).coerceAtLeast(9_000L)
         collapseIntervalMs = JSONObject(raw).optJSONObject("configs")
             ?.optLong("collapse_expand_interval_seconds", 15)?.coerceIn(0, 3600)?.times(1000) ?: 15_000L
+        interInAppIntervalMs = JSONObject(raw).optJSONObject("configs")
+            ?.optLong("inter_in_app_interval_seconds", 15)?.coerceIn(0, 3600)?.times(1000) ?: 15_000L
         nativePlacements = snapshot.placements.orEmpty().keys.filter { it.contains("native") }.toSet()
         Log.d("BatteryAdsConfig", "Apply snapshot source=${if (remote != null) "firebase" else if (cached != null) "cache" else "asset"}")
         return snapshot

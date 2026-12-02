@@ -69,6 +69,7 @@ object ScreenIds {
     const val INTRO_3 = "870:9052"
     const val INTRO_1 = "870:9073"
     const val INTRO_2 = "870:9087"
+    const val INTRO_4 = "app:intro-4"
     const val INTRO_5 = "870:9108"
     const val LANGUAGE = "870:9122"
     const val TEXT_NODE = "870:2983"

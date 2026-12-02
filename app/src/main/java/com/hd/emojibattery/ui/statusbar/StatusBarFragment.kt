@@ -41,8 +41,43 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
         selected != current
     } else editorSession.hasChanges(com.hd.emojibattery.runtime.AppliedContent.prefs(requireContext()))
     override val prefs: android.content.SharedPreferences by lazy {
-        editorSession.preferences(requireContext().getSharedPreferences(
-            if (com.hd.emojibattery.BuildConfig.UI_TEST_MODE) "emoji_battery_preview" else "emoji_battery", 0))
+        val base = requireContext().getSharedPreferences(
+            if (com.hd.emojibattery.BuildConfig.UI_TEST_MODE) "emoji_battery_preview" else "emoji_battery", 0)
+        if (isExploreEmoji) base else editorSession.preferences(base)
+    }
+    private val isExploreEmoji: Boolean
+        get() = arguments?.getBoolean("explore_emoji") == true
+
+    private fun saveExploreEmojiSelection() {
+        val edit = prefs.edit()
+        selectionDraft.keySet().forEach { key ->
+            @Suppress("DEPRECATION")
+            when (val value = selectionDraft.get(key)) {
+                is Int -> edit.putInt(key, value)
+                is Boolean -> edit.putBoolean(key, value)
+                is String -> edit.putString(key, value)
+            }
+        }
+        edit.apply()
+        selectionDraft.clear()
+    }
+
+    private fun prepareExploreEmojiBattery(emojiId: String) {
+        if (selectedStatus(requireContext(), "battery_component") != null) return
+        val current = selectedStatus(requireContext(), "battery")
+        val batteries = catalog().array("battery_styles")
+        val emoji = com.hd.emojibattery.runtime.AppliedContent.find(requireContext(), "only_emoji_icon", emojiId)
+        val fallback = (0 until (batteries?.length() ?: 0)).mapNotNull { batteries?.optJSONObject(it) }
+            .firstOrNull { it.optString("mapping_emoji") == emoji?.optString("src") }
+        val battery = current ?: fallback ?: return
+        val path = battery.optString("mapping_battery")
+        if (path.isNotBlank()) {
+            selectStatus(requireContext(), "battery_component", "only_battery", "only_battery:$path")
+        } else if (current != null) {
+            // Theme/custom batteries can already contain the standalone battery artwork.
+            setOption("applied_battery_component", current.toString())
+        }
+        if (current == null) setOption("applied_battery", battery.toString())
     }
     private fun selectedStatus(context: android.content.Context, slot: String): org.json.JSONObject? =
         runCatching { org.json.JSONObject(prefs.getString("applied_$slot", "").orEmpty()) }.getOrNull()
@@ -150,7 +185,7 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
             savedInstanceState?.getBundle("status_selection_draft") ?: android.os.Bundle()
         if (savedInstanceState == null) arguments?.getString("content_id")?.let {
             val source = arguments?.getString("content_source") ?: "battery_styles"
-            val slot = when (source) { "animations" -> "animation"; "emotions" -> "emotion"; "emojis" -> "emoji"; "themes" -> "theme"; else -> "battery" }
+            val slot = when (source) { "animations" -> "animation"; "emotions", "only_emoji_icon" -> "emotion"; "only_battery" -> "battery_component"; "emojis" -> "emoji"; "themes" -> "theme"; else -> "battery" }
             if (!selectStatus(requireContext(), slot, source, it) && source == "battery_styles") {
                 pendingBatteryId = it
             }
@@ -505,7 +540,13 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                 if (isSelectionScreen && selectionDraft.containsKey(key)) selectionDraft.getBoolean(
                     key
                 ) else prefs.getBoolean(key, true)
-            setOnCheckedChangeListener { _, checked -> setOption(key, checked) }
+            if (isExploreEmoji) {
+                text = "Enable Emoji Battery"
+                isChecked = (requireActivity() as com.hd.emojibattery.MainActivity).isEmojiEnabled()
+            }
+            setOnCheckedChangeListener { _, checked ->
+                if (isExploreEmoji) setStatusEnabled(checked) else setOption(key, checked)
+            }
         }
         panel.findViewById<View>(R.id.status_date).isVisible = !picker && !date
         if (date) {
@@ -724,6 +765,7 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
             cardHeight = if (tab == "Background") 90 else if (tab == "Animation") 174 else 109,
             showFavorite = tab !in listOf("Background", "Animation"),
             onSelected = { item ->
+                if (isExploreEmoji) prepareExploreEmojiBattery(item.id)
                 val source = when (tab) {
                     "Battery" -> "only_battery"; "Background" -> "backgrounds"; "Animation" -> "animations"; "Emotion" -> emotionSource; else -> "emojis"
                 }
@@ -736,6 +778,13 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                 }
                 panel.findViewById<TextView>(R.id.status_preview_emoji).text =
                     prefs.getString("status_emoji", item.emoji)
+                if (isExploreEmoji) {
+                    setOption("status_part_emotion", true)
+                    saveExploreEmojiSelection()
+                    (grid.adapter as? CatalogAdapter)?.refreshSelection()
+                    val activity = requireActivity() as com.hd.emojibattery.MainActivity
+                    if (activity.isEmojiEnabled()) setStatusEnabled(true)
+                }
             },
             onFavorite = { item ->
                 com.hd.emojibattery.runtime.Favorites.set(
@@ -1458,7 +1507,7 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
         binding.featureTitle.text = when (source) {
             "only_battery" -> "Battery"
             "emotions" -> "Emotion"
-            else -> "Emoji Icon"
+            else -> if (arguments?.getBoolean("explore_emoji") == true) "Emoji" else "Emoji Icon"
         }
         binding.featureTitle.textSize = 22f
         binding.featureContent.setPadding(dp(16), dp(10), dp(15), dp(14))
@@ -1586,9 +1635,19 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
     }
 
     fun setStatusEnabled(enabled: Boolean) {
+        if (isExploreEmoji && enabled) {
+            saveExploreEmojiSelection()
+            val activity = requireActivity() as com.hd.emojibattery.MainActivity
+            activity.requestEmojiEnable(enableBattery = true, onAccepted = {
+                if (isAdded && _binding != null) bindFeature()
+            })
+            if (isAdded && _binding != null) bindFeature()
+            return
+        }
         if (enabled) applyStatusOverlay(leaveAfterApply = false) else {
             (requireActivity() as com.hd.emojibattery.MainActivity).disableBatteryOverlay()
             (requireActivity() as com.hd.emojibattery.MainActivity).updateEnableControls()
+            if (isExploreEmoji && _binding != null) bindFeature()
         }
     }
 

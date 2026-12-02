@@ -104,11 +104,11 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
         val index = arguments?.getInt("pet_slot_index", -1)?.takeIf { it in selected.indices }
             ?: selected.indexOfFirst { it.isBlank() }
         if (index < 0) { toast("Remove a pet first (maximum 6)"); return }
+        if (!slotUnlocked(index)) { unlockSlot(index, ::confirmPetSelection); return }
         if (com.hd.emojibattery.ads.SessionUnlocks.isLocked(requireContext(), id)) {
             (requireActivity() as com.hd.emojibattery.MainActivity).batteryAds.unlock(this, id, ::confirmPetSelection)
             return
         }
-        if (!slotUnlocked(index)) { unlockSlot(index, ::confirmPetSelection); return }
         selected[index] = id
         requirePetPermissions {
             applyPet(selected) {
@@ -282,14 +282,11 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
         panel.findViewById<View>(R.id.pet_position).setOnClickListener { choose("Starting position", listOf("Bottom right", "Bottom left", "Top right", "Top left"), "pet_position") }
         panel.findViewById<View>(R.id.pet_motion).setOnClickListener { choose("Movement", listOf("Idle", "Walk", "Bounce", "Follow touch"), "pet_motion") }
         panel.findViewById<View>(R.id.pet_apply).setOnClickListener {
-            requirePetPermissions {
-                val chosen = arguments?.getString("pet_id")
-                if (chosen == null) applyPet() else {
-                    val ids = petSlots().toMutableList()
-                    val index = ids.indexOfFirst { it.isBlank() }
-                    if (index < 0) toast("Remove a pet first (maximum 6)")
-                    else { ids[index] = chosen; applyPet(ids) { (requireActivity() as com.hd.emojibattery.MainActivity).openScreen(ScreenIds.PET, false) } }
-                }
+            val chosen = arguments?.getString("pet_id")
+            if (chosen == null) requirePetPermissions { applyPet() }
+            else {
+                pendingPetId = chosen
+                confirmPetSelection()
             }
         }
         val cat = panel.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.pet_categories)
@@ -306,14 +303,9 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
                 panel.findViewById<View>(R.id.pet_browse_apply).apply { isEnabled = true; alpha = 1f }
                 return@CatalogAdapter
             }
-            viewModel.selectPet(item.id)
-            prefs.edit().putString("pet_selected_id", item.id).putString("pet_emoji", item.emoji).putString("pet_name", item.name).apply()
             if (basePet) {
-                val selected = petSlots().toMutableList()
-                val index = selected.indexOfFirst { it.isBlank() }
-                if (index < 0) { toast("Remove a pet first (maximum 6)"); return@CatalogAdapter }
-                selected[index] = item.id
-                requirePetPermissions { applyPet(selected) }
+                pendingPetId = item.id
+                confirmPetSelection()
             } else navigate(ScreenIds.PET_DETAIL, android.os.Bundle().apply {
                 putString("pet_id", item.id); putString("pet_name", item.name); putString("pet_emoji", item.emoji)
             })
@@ -447,6 +439,16 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
     }
 
     private fun applyPet(selectedIds: List<String>? = null, onApplied: () -> Unit = { bindFeature() }) {
+        val slotsToApply = selectedIds ?: petSlots()
+        val lockedIndex = slotsToApply.indices.firstOrNull { index ->
+            slotsToApply[index].isNotBlank() && !slotUnlocked(index)
+        } ?: -1
+        if (lockedIndex >= 0) {
+            unlockSlot(lockedIndex) {
+                if (isAdded && _binding != null) applyPet(selectedIds, onApplied)
+            }
+            return
+        }
         if (com.hd.emojibattery.BuildConfig.UI_TEST_MODE) {
             val edit = prefs.edit().putBoolean("pet_overlay_enabled", true)
             saveSlots(edit, selectedIds ?: petSlots())

@@ -41,7 +41,7 @@ open class LibraryFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
     private var deleteDialog: android.app.Dialog? = null
     private var pendingDelete = false
     private var renderedTab = -1
-    private val sources = listOf(listOf("battery_styles", "themes", "animations", "charging_animations", "wallpapers"), listOf("emojis", "emotions"), listOf("stickers"), listOf("pets"))
+    private val sources = listOf(listOf("battery_styles", "themes", "animations", "charging_animations", "wallpapers"), listOf("only_emoji_icon", "emojis", "emotions"), listOf("stickers"), listOf("pets"))
     private fun px(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun shape(color: String, radius: Int) = GradientDrawable().apply { setColor(Color.parseColor(color)); cornerRadius = px(radius).toFloat() }
     private fun label(value: String, size: Float = 16f, color: String = "#27205F") = TextView(requireContext()).apply {
@@ -116,8 +116,14 @@ open class LibraryFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
             empty.addView(ImageView(requireContext()).apply {setImageResource(R.drawable.figma_library_empty)},LinearLayout.LayoutParams(px(109),px(109)))
             empty.addView(label("Nothing Saved Yet"),LinearLayout.LayoutParams(-1,px(22)).apply {topMargin=px(31)})
             empty.addView(label("Add items to your collection",15f,"#9E9E9E"),LinearLayout.LayoutParams(-1,px(20)).apply {topMargin=px(12)})
-            // Emoji discovery uses the same Emoji Icon catalog as Status Bar's battery View more.
-            empty.addView(label("Explore",16f,"#FFFFFF").apply {setBackgroundResource(R.drawable.bg_primary_button);setOnClickListener {navigate(listOf(ScreenIds.STATUS_MORE_BATTERY_1,ScreenIds.STATUS_MORE_BATTERY_1,ScreenIds.STICKER_MORE,ScreenIds.PET_MORE)[tab])}},LinearLayout.LayoutParams(px(153),px(46)).apply {topMargin=px(12)})
+            // Emoji discovery uses the mapping_emoji catalog, with its own screen title.
+            empty.addView(label("Explore",16f,"#FFFFFF").apply {
+                setBackgroundResource(R.drawable.bg_primary_button)
+                setOnClickListener {
+                    val args = Bundle().apply { if (tab == 1) putBoolean("explore_emoji", true) }
+                    navigate(listOf(ScreenIds.STATUS_MORE_BATTERY_1,ScreenIds.STATUS_MORE_BATTERY_2,ScreenIds.STICKER_MORE,ScreenIds.PET_MORE)[tab], args)
+                }
+            },LinearLayout.LayoutParams(px(153),px(46)).apply {topMargin=px(12)})
             return
         }
         if(editing) {
@@ -133,11 +139,18 @@ open class LibraryFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
                 text = "All"
                 textSize = 16f
                 setTextColor(Color.parseColor("#27205F"))
-                typeface = ResourcesCompat.getFont(context, R.font.nunito_family)
+                typeface = ResourcesCompat.getFont(context, R.font.nunito_medium)
+                includeFontPadding = false
                 background = shape("#FFFFFF",38)
-                buttonTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#27205F"))
+                buttonDrawable = null
+                val checklist = ResourcesCompat.getDrawable(resources, R.drawable.figma_library_all, null)!!.mutate()
+                checklist.setBounds(0, 0, px(23), px(17))
+                setCompoundDrawables(checklist, null, null, null)
+                compoundDrawablePadding = px(6)
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(px(10),0,px(10),0)
+                minWidth = 0
+                minHeight = 0
+                setPadding(px(22),0,px(20),0)
                 isSaveEnabled = false
                 isChecked = items.isNotEmpty() && items.all { it.key in selected }
                 setOnCheckedChangeListener { _, checked ->

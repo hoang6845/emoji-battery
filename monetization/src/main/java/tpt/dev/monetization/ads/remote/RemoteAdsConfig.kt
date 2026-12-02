@@ -140,6 +140,7 @@ class RemoteAdsConfig {
     }
 }
 
+@Keep
 class RemoteGlobalConfig {
     /** Preload high only; medium/all are requested explicitly at a show opportunity. */
     @SerializedName("inter_high_preload_only")
@@ -161,6 +162,7 @@ class RemoteGlobalConfig {
     var loadingTime: Long? = null
 }
 
+@Keep
 class RemotePlacement {
     @SerializedName("ordered_priority_ads")
     var orderedPriorityAds: String? = null
@@ -181,6 +183,7 @@ class RemotePlacement {
     }
 }
 
+@Keep
 class RemotePlacementConfig {
     @SerializedName("enable")
     var enable: Boolean? = null
@@ -189,6 +192,7 @@ class RemotePlacementConfig {
     var reload: Boolean? = null
 }
 
+@Keep
 class RemoteAdItem {
     @SerializedName("unit")
     var unit: String? = null
@@ -204,6 +208,7 @@ class RemoteAdItem {
     }
 }
 
+@Keep
 class RemoteNativeConfig {
     @SerializedName("layout_res")
     var layoutRes: String? = null
@@ -215,6 +220,7 @@ class RemoteNativeConfig {
     var shouldReload: Boolean? = null
 }
 
+@Keep
 class RemoteAdUnit {
     @SerializedName("network")
     var network: String? = null

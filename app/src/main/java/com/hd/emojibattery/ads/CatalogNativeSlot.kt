@@ -56,7 +56,7 @@ class CatalogNativeSlot(context: android.content.Context) : FrameLayout(context)
         val reservedHeight = if (allowed()) heightPx() else 0
         if (layoutParams.height != reservedHeight) layoutParams = layoutParams.apply { height = reservedHeight }
 
-        val active = isShown && getGlobalVisibleRect(rect) && rect.height() > 0 &&
+        val active = isAttachedToWindow && isShown && getGlobalVisibleRect(rect) && rect.height() > 0 &&
             owner?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true
         if (!active || !allowed()) {
             if (visibleVisit) release()
@@ -80,14 +80,14 @@ class CatalogNativeSlot(context: android.content.Context) : FrameLayout(context)
         owner?.let { manager.preloadNativeManagement.loadForOwner(host, key, it, result) }
     }
 
-    private fun release() {
+    private fun release(resetView: Boolean = true) {
         visibleVisit = false
         generation++
         callback?.let { manager.preloadNativeManagement.cancelLoadCallback(key, it) }
         callback = null
         ad?.destroy()
         ad = null
-        skeleton()
+        if (resetView) skeleton()
     }
 
     override fun onResume(owner: LifecycleOwner) { checkVisibility() }
@@ -98,7 +98,9 @@ class CatalogNativeSlot(context: android.content.Context) : FrameLayout(context)
         viewTreeObserver.removeOnGlobalLayoutListener(layout)
         owner?.lifecycle?.removeObserver(this)
         owner = null
-        release()
+        // Children are already being detached by ViewGroup. Removing them here would
+        // dispatch a second detach to the same child hierarchy.
+        release(resetView = false)
         super.onDetachedFromWindow()
     }
 }

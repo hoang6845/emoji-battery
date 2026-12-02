@@ -8,9 +8,21 @@ import android.widget.*
 
 /** GIF/WebP via ImageDecoder; MP4/WebM via VideoView, all from the authenticated disk cache. */
 class ChargingMediaView(context: Context, private val showInfo: Boolean = true) : FrameLayout(context) {
+    private companion object {
+        // Reduce the previous 85% size by a further 10% in preview and saved charging overlays.
+        const val ANIMATION_SCALE = 0.765f
+    }
+
     private val background = ImageView(context).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-    private val animation = ImageView(context).apply { scaleType = ImageView.ScaleType.FIT_CENTER }
-    private val video = VideoView(context)
+    private val animation = ImageView(context).apply {
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        scaleX = ANIMATION_SCALE
+        scaleY = ANIMATION_SCALE
+    }
+    private val video = VideoView(context).apply {
+        scaleX = ANIMATION_SCALE
+        scaleY = ANIMATION_SCALE
+    }
     private val info = android.view.LayoutInflater.from(context)
         .inflate(com.hd.emojibattery.R.layout.layout_charging_full_preview, this, false).let { preview ->
             val group = preview.findViewById<android.view.View>(com.hd.emojibattery.R.id.charging_full_percent).parent as android.view.ViewGroup

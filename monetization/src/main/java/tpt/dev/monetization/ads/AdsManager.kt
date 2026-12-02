@@ -423,13 +423,11 @@ class AdsManager private constructor(
     fun usesInterSplashOnResume(): Boolean =
         remoteAdsConfig?.configs?.useInterSplashOnResume == true
 
-    /** Prepare the selected resume format; a miss on foreground never shows Inter later. */
+    /** Only Inter is preloaded. Background App Open loads on a foreground opportunity. */
     fun preloadResumeAd(activity: Activity) {
         if (!isAppOpenAdEnabled.get() || !isGlobalAdsEnabled.get()) return
         if (usesInterSplashOnResume()) {
             preloadInterstitialManagement.load(activity, AdPlacement.ADS_INTERSTITIAL_ID_AFTER_SESSION)
-        } else {
-            appOpenAdUtils.preload()
         }
     }
 

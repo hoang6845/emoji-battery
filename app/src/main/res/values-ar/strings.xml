@@ -55,7 +55,7 @@
     <string name="pet_count">احصل على حيوانك الأليف (0/6)</string>
     <string name="add_new">＋\n إضافة جديد</string>
     <string name="choose_your_pet">اختر حيوانك الأليف</string>
-    <string name="view_more">عرض المزيد ››</string>
+    <string name="view_more">عرض المزيد </string>
     <string name="pet_settings">إعدادات الحيوانات الأليفة</string>
     <string name="position">↕ الموقف</string>
     <string name="movement">〰 الحركة</string>

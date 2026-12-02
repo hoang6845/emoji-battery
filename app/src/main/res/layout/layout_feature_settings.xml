@@ -15,6 +15,7 @@
             android:id="@+id/settings_top_actions"
             android:layout_width="match_parent"
             android:layout_height="44dp"
+            android:layout_marginTop="3dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -595,7 +596,7 @@
                         android:drawableEnd="@drawable/help_accessibility_star_small"
                         android:drawablePadding="4dp"
                         android:fontFamily="@font/nunito_bold"
-                        android:text="Select “App Name”"
+                        android:id="@+id/help_select_app_title"
                         android:textColor="#27205F"
                         android:textSize="16sp" />
 
@@ -604,7 +605,6 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Find and tap  App Name"
                         android:textColor="#9E9E9E"
                         android:textSize="14sp" />
 

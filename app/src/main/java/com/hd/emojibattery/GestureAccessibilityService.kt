@@ -36,12 +36,34 @@ class GestureAccessibilityService : AccessibilityService() {
         prefs.registerOnSharedPreferenceChangeListener(preferenceListener)
         refreshTroll()
         refreshStatus()
+        restoreEnabledFeatures()
         connected.value = true
     }
-    fun refreshStatus() { statusOverlay.refresh() }
+    /** Restore persisted selections once Android has reconnected the accessibility host. */
+    fun restoreEnabledFeatures() {
+        if (!prefs.getBoolean("accessibility_usage_accepted", false)) return
+        fun start(type: Class<out android.app.Service>) {
+            // A background start can be restricted; MainActivity retries when resumed.
+            runCatching {
+                androidx.core.content.ContextCompat.startForegroundService(this, android.content.Intent(this, type))
+            }
+        }
+        if (prefs.getBoolean("status_overlay_enabled", false)) start(AppliedStatusService::class.java)
+        if (prefs.getBoolean("notch_enabled", false) ||
+            (prefs.getBoolean("stickers_enabled", false) && prefs.getBoolean("stickers_applied", false))) {
+            start(DecorationService::class.java)
+        }
+    }
+    fun refreshStatus() {
+        if (preview != null || prefs.getBoolean("battery_troll_enabled", false)) statusOverlay.close()
+        else statusOverlay.refresh()
+    }
     fun refreshTroll() {
-        trollOverlay.show(preview ?: if (prefs.getBoolean("battery_troll_enabled", false))
-            com.hd.emojibattery.runtime.TrollBatteryConfig.read(prefs) else null)
+        val config = preview ?: if (prefs.getBoolean("battery_troll_enabled", false))
+            com.hd.emojibattery.runtime.TrollBatteryConfig.read(prefs) else null
+        if (config != null) statusOverlay.close()
+        trollOverlay.show(config)
+        if (config == null) refreshStatus()
     }
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)

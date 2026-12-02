@@ -23,6 +23,10 @@ import com.hd.emojibattery.ui.navigation.ScreenIds
 import com.hd.emojibattery.ui.navigation.ScreenRouter
 
 class MainActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.hd.emojibattery.runtime.LanguagePreference.wrap(newBase))
+    }
+
     val batteryAds by lazy { com.hd.emojibattery.ads.BatteryAds(this) }
     private val resumeRouteEligible: () -> Boolean = {
             lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) &&
@@ -134,7 +138,7 @@ class MainActivity : AppCompatActivity() {
                 val currentFragment = supportFragmentManager.findFragmentById(R.id.main_container)
                 val screen = (currentFragment as? BaseFeatureFragment<*>)?.getScreenId()
                     ?: currentFragment?.arguments?.getString("screen_id")
-                val introPages = listOf(ScreenIds.INTRO_1, ScreenIds.INTRO_2, ScreenIds.INTRO_3, ScreenIds.INTRO_5)
+                val introPages = listOf(ScreenIds.INTRO_1, ScreenIds.INTRO_2, ScreenIds.INTRO_3, ScreenIds.INTRO_4, ScreenIds.INTRO_5)
                 val introIndex = introPages.indexOf(screen)
                 if (introIndex > 0) {
                     openScreen(introPages[introIndex - 1], false)
@@ -360,6 +364,9 @@ class MainActivity : AppCompatActivity() {
             if (!BuildConfig.UI_TEST_MODE) {
                 if (GestureAccessibilityService.active == null) {
                     updateEnableControls()
+                    // Android may still be reconnecting the service after process death.
+                    // Keep the pending action until onServiceConnected instead of asking again.
+                    if (isAccessibilityConfigured()) return
                     try {
                         enablePermission.launch(com.hd.emojibattery.runtime.AppSettings.accessibilitySettings(this))
                     } catch (_: SecurityException) {
@@ -462,7 +469,7 @@ class MainActivity : AppCompatActivity() {
     fun hasEnabledPermissionsOnce(): Boolean {
         if (appPrefs.getBoolean("permissions_enabled_once", false)) return true
         val granted = hasAcceptedAccessibilityUsage() && (BuildConfig.UI_TEST_MODE ||
-            GestureAccessibilityService.active != null)
+            isAccessibilityConfigured())
         if (granted) appPrefs.edit().putBoolean("permissions_enabled_once", true).apply()
         return granted
     }
@@ -530,6 +537,7 @@ class MainActivity : AppCompatActivity() {
         appPrefs.registerOnSharedPreferenceChangeListener(enableStateListener)
         com.hd.emojibattery.runtime.RestrictedApps.foreground(this, packageName)
         restoreEnabledPet()
+        restoreEnabledFeatures()
         updateEnableControls()
         if (pendingEnable != null && GestureAccessibilityService.active != null) continueEnable()
     }
@@ -541,19 +549,25 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun isAccessibilityConfigured(): Boolean {
-        val component = android.content.ComponentName(this, GestureAccessibilityService::class.java)
-        val configured = android.provider.Settings.Secure.getString(contentResolver,
-            android.provider.Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
-        return configured.split(':').any { android.content.ComponentName.unflattenFromString(it) == component }
+        return com.hd.emojibattery.runtime.AppSettings.isAccessibilityConfigured(this)
+    }
+
+    private fun restoreEnabledFeatures() {
+        if (BuildConfig.UI_TEST_MODE) return
+        GestureAccessibilityService.active?.restoreEnabledFeatures()
+        if (hasOverlayPermissions() && appPrefs.getBoolean("enabled", false) &&
+            appPrefs.getBoolean("charge_applied", false) && BatteryMonitorService.running.value != true) {
+            runCatching { ContextCompat.startForegroundService(this, Intent(this, BatteryMonitorService::class.java)) }
+        }
     }
 
     fun isEmojiEnabled(): Boolean = hasAcceptedAccessibilityUsage() &&
         appPrefs.getBoolean("status_overlay_enabled", false) && (BuildConfig.UI_TEST_MODE ||
-        GestureAccessibilityService.active != null)
+        isAccessibilityConfigured())
 
     fun isDecorationEnabled(key: String): Boolean = appPrefs.getBoolean(key, false) &&
         (BuildConfig.UI_TEST_MODE || (hasAcceptedAccessibilityUsage() &&
-            GestureAccessibilityService.active != null && DecorationService.running.value == true))
+            isAccessibilityConfigured()))
 
     fun updateEnableControls() {
         val current = supportFragmentManager.findFragmentById(R.id.main_container)

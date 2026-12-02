@@ -9,22 +9,61 @@ class DecorationService : OverlayService() {
     companion object {
         private val mutableRunning = androidx.lifecycle.MutableLiveData(false)
         val running: androidx.lifecycle.LiveData<Boolean> get() = mutableRunning
+        private var active: DecorationService? = null
+        private var previewOwner: Any? = null
+        private var preview: android.os.Bundle? = null
+
+        fun previewNotch(owner: Any, activity: MainActivity, config: android.os.Bundle) {
+            if (BuildConfig.UI_TEST_MODE || GestureAccessibilityService.active == null ||
+                !activity.hasAcceptedAccessibilityUsage()) return
+            previewOwner = owner
+            preview = android.os.Bundle(config)
+            val service = active
+            if (service != null) service.refreshPreview()
+            else if (!FeatureApply.decorations(activity)) clearNotchPreview(owner)
+        }
+
+        fun clearNotchPreview(owner: Any) {
+            if (previewOwner !== owner) return
+            previewOwner = null
+            preview = null
+            active?.refreshPreview()
+        }
+    }
+    override fun onCreate() {
+        super.onCreate()
+        active = this
+    }
+    private fun refreshPreview() {
+        if (GestureAccessibilityService.active == null) return
+        clearWindows()
+        render()
     }
     override val usesAccessibilityHost = true
-    override fun onStopRequested() { prefs.edit().putBoolean("notch_enabled", false).putBoolean("stickers_enabled", false).putBoolean("battery_troll_enabled", false).apply() }
+    override fun onStopRequested() {
+        previewOwner = null
+        preview = null
+        prefs.edit().putBoolean("notch_enabled", false).putBoolean("stickers_enabled", false).putBoolean("battery_troll_enabled", false).apply()
+    }
     override fun onDestroy() {
+        if (active === this) active = null
         mutableRunning.value = false
         super.onDestroy()
     }
     override fun render() {
-        val notchActive = prefs.getBoolean("notch_enabled", false)
+        val draft = preview
+        fun size(id: Int, default: Int): Int {
+            val key = "custom_size_$id"
+            return if (draft?.containsKey(key) == true) draft.getInt(key) else prefs.getInt(key, default)
+        }
+        val style = draft?.getInt("notch_style") ?: prefs.getInt("notch_style", 0)
+        val notchActive = if (draft != null) style != 0 else prefs.getBoolean("notch_enabled", false)
         if (notchActive) {
             val image = ImageView(this)
-            val style = prefs.getInt("notch_style", 0)
-            val height = dp(prefs.getInt("custom_size_${R.id.notch_height}", 16).coerceAtLeast(1))
-            val width = if (style == 3) height else dp(prefs.getInt("custom_size_${R.id.notch_width}", 120).coerceAtLeast(1))
+            val height = dp(size(R.id.notch_height, 16).coerceAtLeast(1))
+            val width = if (style == 3) height else dp(size(R.id.notch_width, 120).coerceAtLeast(1))
             image.scaleType = ImageView.ScaleType.FIT_XY
-            add(image, width, height, (resources.displayMetrics.widthPixels - width) / 2 + dp(prefs.getInt("custom_size_${R.id.notch_horizontal}", 0)), dp(prefs.getInt("custom_size_${R.id.notch_vertical}", 0)), false)
+            add(image, width, height, (resources.displayMetrics.widthPixels - width) / 2 + dp(size(R.id.notch_horizontal, 0)), dp(size(R.id.notch_vertical, 0)), false)
             if (style in 1..3) {
                 image.setImageDrawable(android.graphics.drawable.GradientDrawable().apply {
                     setColor(android.graphics.Color.BLACK)
@@ -60,6 +99,6 @@ class DecorationService : OverlayService() {
         GestureAccessibilityService.active?.refreshTroll()
         val enabled = notchActive || prefs.getBoolean("stickers_enabled", false)
         mutableRunning.value = enabled
-        if (!enabled) stopSelf()
+        if (!enabled && draft == null) stopSelf()
     }
 }

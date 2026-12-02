@@ -41,6 +41,7 @@ object ScreenRouter {
         ScreenIds.INTRO_1 -> IntroOneFragment::class.java
         ScreenIds.INTRO_2 -> IntroTwoFragment::class.java
         ScreenIds.INTRO_3 -> IntroThreeFragment::class.java
+        ScreenIds.INTRO_4 -> IntroFourFragment::class.java
         ScreenIds.INTRO_5 -> IntroFinalFragment::class.java
         ScreenIds.PAYWALL, ScreenIds.PREMIUM -> PaywallFragment::class.java
         ScreenIds.HOME, ScreenIds.THEME_CATEGORY -> HomeFrameFragment::class.java
@@ -140,7 +141,7 @@ object ScreenRouter {
             if (currentFragment != null) setCustomAnimations(
                 R.anim.screen_open_enter, R.anim.screen_open_exit,
                 R.anim.screen_back_enter, R.anim.screen_back_exit)
-            val introPages = listOf(ScreenIds.INTRO_1, ScreenIds.INTRO_2, ScreenIds.INTRO_3, ScreenIds.INTRO_5)
+            val introPages = listOf(ScreenIds.INTRO_1, ScreenIds.INTRO_2, ScreenIds.INTRO_3, ScreenIds.INTRO_4, ScreenIds.INTRO_5)
             val currentRoute = activity.supportFragmentManager.findFragmentById(container)?.arguments?.getString("screen_id")
             val introFrom = introPages.indexOf(currentRoute)
             val introTo = introPages.indexOf(screen)

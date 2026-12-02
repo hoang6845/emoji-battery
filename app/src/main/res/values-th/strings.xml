@@ -55,7 +55,7 @@
     <string name="pet_count">รับสัตว์เลี้ยงของคุณ (0/6)</string>
     <string name="add_new">＋\nเพิ่มใหม่</string>
     <string name="choose_your_pet">เลือกสัตว์เลี้ยงของคุณ</string>
-    <string name="view_more">ดูเพิ่มเติม ››</string>
+    <string name="view_more">ดูเพิ่มเติม </string>
     <string name="pet_settings">การตั้งค่าสัตว์เลี้ยง</string>
     <string name="position">↕ ตำแหน่ง</string>
     <string name="movement">🔹 การเคลื่อนไหว</string>

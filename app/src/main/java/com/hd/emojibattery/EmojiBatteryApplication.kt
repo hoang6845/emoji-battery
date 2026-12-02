@@ -12,6 +12,12 @@ class EmojiBatteryApplication : BaseApplication() {
     }
 
     override fun onCreate() {
+        // Keep the recovery process independent of ads, billing and app startup.
+        if (android.app.Application.getProcessName() == "$packageName:crash") {
+            super.onCreate()
+            return
+        }
+        com.hd.emojibattery.runtime.CrashRecovery.install(this)
         super.onCreate()
         tpt.dev.monetization.subs.manager.BillingManager.getInstance().configure(listOf(
             tpt.dev.monetization.subs.model.IAPProduct(tpt.dev.monetization.subs.model.IAPProductType.Subscription, "weekly_premium"),

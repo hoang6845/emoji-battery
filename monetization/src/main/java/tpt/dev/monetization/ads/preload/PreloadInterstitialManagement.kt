@@ -433,8 +433,10 @@ class PreloadInterstitialManagement(
         adsManager.updateIsShowingFullScreenAd(true)
         showLoadingDialog(activity)
 
+        var terminal = false
         ad.adEventCallback = object : InterstitialAdEventCallback {
             override fun onAdShowedFullScreenContent() {
+                if (terminal) return
                 isShowingAds = true
                 adsPool.remove(poolKey)
                 adSources.remove(poolKey)
@@ -476,6 +478,8 @@ class PreloadInterstitialManagement(
             }
 
             override fun onAdDismissedFullScreenContent() {
+                if (terminal) return
+                terminal = true
                 isShowingAds = false
                 adsManager.updateIsShowingFullScreenAd(false)
 
@@ -505,6 +509,8 @@ class PreloadInterstitialManagement(
             }
 
             override fun onAdFailedToShowFullScreenContent(adError: FullScreenContentError) {
+                if (terminal) return
+                terminal = true
                 isShowingAds = false
                 adsPool.remove(poolKey)
                 adSources.remove(poolKey)
@@ -534,6 +540,7 @@ class PreloadInterstitialManagement(
         }
 
         Handler(Looper.getMainLooper()).postDelayed({
+            if (terminal) return@postDelayed
             val latestIsProcessResumed =
                 ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
             val latestIsActivityResumed =
@@ -547,7 +554,21 @@ class PreloadInterstitialManagement(
                 Log.d(TAG, "SHOW_CALL count=$showAttemptNo adKey=$adKey poolKey=$poolKey ${buildDebugState(poolKey)}")
                 adsManager.updateIsShowingFullScreenAd(true)
                 onAdPresenting?.invoke()
-                ad.show(activity)
+                try {
+                    ad.show(activity)
+                } catch (error: RuntimeException) {
+                    if (!terminal) {
+                        terminal = true
+                        isShowingAds = false
+                        adsPool.remove(poolKey)
+                        adSources.remove(poolKey)
+                        dismissLoadingDialog()
+                        adsManager.updateIsShowingFullScreenAd(false)
+                        Log.e(TAG, "Interstitial presentation failed adKey=$adKey", error)
+                        invokeOnAdClosedWhenResumed(activity, false, onAdClosed)
+                    }
+                    return@postDelayed
+                }
                 // Keep the loading window behind the SDK activity throughout its entrance.
                 // It is dismissed by onAdShowedFullScreenContent (or a terminal callback).
                 @Suppress("DEPRECATION")
@@ -556,6 +577,7 @@ class PreloadInterstitialManagement(
                     tpt.dev.monetization.R.anim.interstitial_hold
                 )
             } else {
+                terminal = true
                 isShowingAds = false
                 dismissLoadingDialog()
                 adsManager.updateIsShowingFullScreenAd(false)

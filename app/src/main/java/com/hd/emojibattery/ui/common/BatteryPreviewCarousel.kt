@@ -46,8 +46,7 @@ object BatteryPreviewCarousel {
             private val favoritePayload = Any()
             private fun bindFavorite(holder: Card, position: Int) {
                 val favorite = Favorites.contains(prefs, source, items[position].optString("id"))
-                holder.heart.backgroundTintList = if (favorite)
-                    android.content.res.ColorStateList.valueOf(0xffa27cff.toInt()) else null
+                holder.heart.isSelected = favorite
                 holder.heart.contentDescription = if (favorite) "Remove favorite" else "Add favorite"
             }
             override fun onBindViewHolder(holder: Card, position: Int, payloads: MutableList<Any>) {

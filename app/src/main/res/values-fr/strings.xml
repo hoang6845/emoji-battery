@@ -55,7 +55,7 @@
     <string name="pet_count">Obtenez votre animal de compagnie (0/6)</string>
     <string name="add_new">＋\nAjouter nouveau</string>
     <string name="choose_your_pet">Choisissez votre animal de compagnie</string>
-    <string name="view_more">Voir plus ››</string>
+    <string name="view_more">Voir plus </string>
     <string name="pet_settings">Paramètres des animaux de compagnie</string>
     <string name="position">↕ Poste</string>
     <string name="movement">〰 Mouvement</string>

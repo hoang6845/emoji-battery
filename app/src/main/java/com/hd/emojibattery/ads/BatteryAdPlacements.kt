@@ -16,7 +16,8 @@ object BatteryAdPlacements : AbstractAdsConstants() {
         screen == S.INTRO_1 -> null
         screen == S.INTRO_2 -> "emoji_native_intro1"
         screen == S.INTRO_3 -> "emoji_full_native"
-        screen == S.INTRO_5 -> "emoji_native_intro3"
+        screen == S.INTRO_4 -> "emoji_native_intro3"
+        screen == S.INTRO_5 -> null
         screen == S.PREMIUM || screen == S.PAYWALL || screen.startsWith("splash") || screen == S.WELCOME_BACK -> null
         ScreenRouter.isPet(screen) -> "emoji_native_collab_pet_on_screen"
         ScreenRouter.isMainTab(screen) || screen == S.THEME_CATEGORY -> "emoji_native_collab_home"
@@ -35,9 +36,10 @@ object BatteryAdPlacements : AbstractAdsConstants() {
 
     fun nextNativeScreens(screen: String): List<String> = when (screen) {
         S.LANGUAGE -> listOf(S.INTRO_2)
-        S.INTRO_1 -> listOf(S.INTRO_2, S.INTRO_3, S.INTRO_5, S.HOME, S.PET, S.CUSTOMIZE, S.SETTINGS, S.STATUS_BAR, S.NOTCH, S.BATTERY_TROLL, S.ADD_STICKER, S.BATTERY_STYLE_PREVIEW)
-        S.INTRO_2 -> listOf(S.INTRO_3, S.INTRO_5)
-        S.INTRO_3, S.INTRO_5 -> listOf(S.HOME)
+        S.INTRO_1 -> listOf(S.INTRO_2, S.INTRO_3, S.INTRO_4, S.HOME, S.PET, S.CUSTOMIZE, S.SETTINGS, S.STATUS_BAR, S.NOTCH, S.BATTERY_TROLL, S.ADD_STICKER, S.BATTERY_STYLE_PREVIEW)
+        S.INTRO_2 -> listOf(S.INTRO_3, S.INTRO_4)
+        S.INTRO_3 -> listOf(S.INTRO_4)
+        S.INTRO_4, S.INTRO_5 -> listOf(S.HOME)
         S.HOME -> listOf(S.PET, S.CUSTOMIZE, S.SETTINGS, S.BATTERY_STYLE_PREVIEW)
         S.CUSTOMIZE -> listOf(S.STATUS_BAR, S.NOTCH, S.BATTERY_TROLL, S.ADD_STICKER)
         else -> emptyList()

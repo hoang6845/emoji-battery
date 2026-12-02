@@ -3,7 +3,9 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
-    <ViewFlipper
+    <!-- Only explicit child selection is needed. ViewAnimator avoids ViewFlipper's
+         screen-state receiver and its unregister failure during window detach. -->
+    <ViewAnimator
         android:id="@+id/view_flipper"
         android:layout_width="match_parent"
         android:layout_height="match_parent" />

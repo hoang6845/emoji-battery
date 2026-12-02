@@ -30,6 +30,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.EmojiBattery">
         <meta-data android:name="google_analytics_automatic_screen_reporting_enabled" android:value="false" />
+        <activity
+            android:name=".runtime.CrashRecoveryActivity"
+            android:exported="false"
+            android:process=":crash"
+            android:taskAffinity="${applicationId}.crash"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar" />
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="ca-app-pub-5698123608094343~8940119691" />
         <activity android:name=".ui.onboarding.LanguageActivity" android:exported="false" android:configChanges="locale|layoutDirection" />
         <activity android:name=".ui.statusbar.ImageCropActivity" android:exported="false" />

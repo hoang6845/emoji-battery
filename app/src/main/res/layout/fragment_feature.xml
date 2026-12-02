@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@+id/feature_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -43,7 +44,7 @@
             android:layout_height="44dp" />
     </LinearLayout>
 
-    <FrameLayout
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1">
@@ -111,15 +112,28 @@
             </LinearLayout>
         </androidx.core.widget.NestedScrollView>
 
-        <ViewStub
-            android:id="@+id/stub_charging"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:inflatedId="@+id/feature_charging"
-            android:layout="@layout/layout_feature_charging" />
+        <FrameLayout
+            android:id="@+id/charging_content_host"
+            android:layout_width="0dp"
+            android:layout_height="0dp"
+            app:layout_constraintTop_toTopOf="parent"
+            app:layout_constraintBottom_toTopOf="@id/feature_footer"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent">
+
+            <ViewStub
+                android:id="@+id/stub_charging"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:inflatedId="@+id/feature_charging"
+                android:layout="@layout/layout_feature_charging" />
+        </FrameLayout>
 
         <LinearLayout
             android:id="@+id/feature_footer"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
@@ -158,5 +172,5 @@
         <include layout="@layout/layout_pet_permission" />
 
         <include layout="@layout/layout_pet_flow_modal" />
-    </FrameLayout>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 </LinearLayout>

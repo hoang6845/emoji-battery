@@ -41,6 +41,6 @@ open class IntroNativeFragment : Fragment() {
     }
 
     private fun navigate(forward: Boolean) {
-        (requireActivity() as MainActivity).openScreen(if (forward) ScreenIds.INTRO_5 else ScreenIds.INTRO_2, false)
+        (requireActivity() as MainActivity).openScreen(if (forward) ScreenIds.INTRO_4 else ScreenIds.INTRO_2, false)
     }
 }

@@ -70,7 +70,7 @@ class ViewNativeAd : FrameLayout {
         styledAttributes.recycle()
 
         binding?.run {
-            // Inflate and add the native ad layout to ViewFlipper
+            // Inflate and add the native ad layout to the content animator.
             nativeAdViewLayout = LayoutInflater.from(context).inflate(layoutNativeAdRes, viewFlipper, false)
             viewFlipper.addView(nativeAdViewLayout)
             updateContentHeight()

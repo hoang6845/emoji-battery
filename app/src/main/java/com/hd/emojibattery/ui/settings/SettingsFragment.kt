@@ -65,8 +65,11 @@ open class SettingsFragment<VM : SettingsViewModel> : BaseFeatureFragment<VM>() 
             panel.post { if (isAdded && _binding?.root?.findViewById<View>(R.id.feature_settings) === panel) showRestrictedSheet() }
         }
         if (screen == ScreenIds.HOW_TO_USE) {
+            val appName = getString(R.string.app_name)
+            panel.findViewById<android.widget.TextView>(R.id.help_select_app_title).text =
+                getString(R.string.help_select_app_title, appName)
             panel.findViewById<android.widget.TextView>(R.id.help_select_app).text = android.text.Html.fromHtml(
-                "Find and tap  <font color='#2CA1DB'>App Name</font>", android.text.Html.FROM_HTML_MODE_LEGACY)
+                getString(R.string.help_select_app_description, android.text.TextUtils.htmlEncode(appName)), android.text.Html.FROM_HTML_MODE_LEGACY)
             panel.findViewById<android.widget.TextView>(R.id.help_enable_service).text = android.text.Html.fromHtml(
                 "Turn on the  <font color='#2CA1DB'>Accessibility Service</font>", android.text.Html.FROM_HTML_MODE_LEGACY)
         }

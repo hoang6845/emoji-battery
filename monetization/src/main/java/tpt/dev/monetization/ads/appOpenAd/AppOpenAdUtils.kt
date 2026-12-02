@@ -10,8 +10,6 @@ import android.util.Log
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.ProcessLifecycleOwner
-import tpt.dev.monetization.ads.preload.AdRetryPolicy
 import com.google.android.libraries.ads.mobile.sdk.appopen.AppOpenAd
 import com.google.android.libraries.ads.mobile.sdk.appopen.AppOpenAdEventCallback
 import com.google.android.libraries.ads.mobile.sdk.common.AdLoadCallback
@@ -35,42 +33,33 @@ class AppOpenAdUtils internal constructor(
     DefaultLifecycleObserver {
     private var appOpenAd: AppOpenAd? = null
     private var isLoadingAd = false
-    private var countLoadAppOpenAds = 0
+    private var loadGeneration = 0L
     private var isPendingShowAd = false
     private var pendingShowActivity: AppCompatActivity? = null
     private var pendingShowAdCompleteListener: OnShowAdCompleteListener? = null
     private var loadedSource: ResolvedAdRequest? = null
     private var loadedAtMillis = 0L
     private val mainHandler = Handler(Looper.getMainLooper())
-    private val preloadListeners = mutableListOf<(Boolean) -> Unit>()
     internal var isShowingAd = false
-
-    /** Shares the same cache and in-flight request with foreground show requests. */
-    fun preload(onComplete: ((Boolean) -> Unit)? = null) {
-        runOnMain {
-            onComplete?.let { preloadListeners.add(it) }
-            loadAd()
-        }
-    }
 
     private fun canLoadAd(): Boolean = !adsManager.usesInterSplashOnResume() && isAllowShowOpenAd && appAllowShowAd &&
         adsManager.canRequestAds && adsManager.isAppOpenAdEnabled() &&
         adsManager.canUsePlacement(appOpenAdId)
 
     private fun loadAd() {
-        // A displayed ad is already consumed; refill once its terminal callback arrives.
-        if (isShowingAd) return
+        // Requests belong only to the current foreground loading screen.
+        if (isShowingAd || !isPendingShowAd) return
 
         if (!canLoadAd()) {
             clearCachedAd()
-            notifyPreloadComplete(false)
+
             completePendingShowAd()
             return
         }
 
         if (isAdAvailable()) {
             Log.d("AppLifecycle", "App Open cache hit, pendingShow=$isPendingShowAd")
-            notifyPreloadComplete(true)
+
             showPendingAdIfAvailable()
             return
         }
@@ -80,55 +69,37 @@ class AppOpenAdUtils internal constructor(
             return
         }
 
-        ++countLoadAppOpenAds
         isLoadingAd = true
 
         val adRequests = adsManager.resolveAdRequests(appOpenAdId)
         if (adRequests.isEmpty()) {
             isLoadingAd = false
-            countLoadAppOpenAds = 0
-            notifyPreloadComplete(false)
+
             completePendingShowAd()
             return
         }
 
-        loadResolvedAd(adRequests, 0)
+        loadResolvedAd(adRequests, 0, ++loadGeneration)
     }
 
-    private fun loadResolvedAd(adRequests: List<ResolvedAdRequest>, index: Int) {
+    private fun loadResolvedAd(adRequests: List<ResolvedAdRequest>, index: Int, generation: Long) {
+        if (generation != loadGeneration || !isPendingShowAd) return
         if (!canLoadAd()) {
             isLoadingAd = false
-            countLoadAppOpenAds = 0
-            notifyPreloadComplete(false)
+
             completePendingShowAd()
             return
         }
 
         val source = adRequests.getOrNull(index)
         if (source == null) {
-            val wait = AdRetryPolicy.delayMillis(countLoadAppOpenAds - 1)
-            if (wait == null) {
-                isLoadingAd = false
-                countLoadAppOpenAds = 0
-                notifyPreloadComplete(false)
-                completePendingShowAd()
-            } else {
-                mainHandler.postDelayed({
-                    isLoadingAd = false
-                    if (!ProcessLifecycleOwner.get().lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED) || !canLoadAd()) {
-                        countLoadAppOpenAds = 0
-                        notifyPreloadComplete(false)
-                        completePendingShowAd()
-                    } else {
-                        loadAd()
-                    }
-                }, wait)
-            }
+            isLoadingAd = false
+            completePendingShowAd()
             return
         }
 
         if (!adsManager.isResolvedAdStillEnabled(source)) {
-            loadResolvedAd(adRequests, index + 1)
+            loadResolvedAd(adRequests, index + 1, generation)
             return
         }
 
@@ -137,15 +108,15 @@ class AppOpenAdUtils internal constructor(
             object : AdLoadCallback<AppOpenAd> {
                 override fun onAdLoaded(ad: AppOpenAd) {
                     runOnMain {
+                        if (generation != loadGeneration || !isPendingShowAd) return@runOnMain
                         if (!canLoadAd()) {
                             isLoadingAd = false
-                            countLoadAppOpenAds = 0
-                            notifyPreloadComplete(false)
+
                             completePendingShowAd()
                             return@runOnMain
                         }
                         if (!adsManager.isResolvedAdStillEnabled(source)) {
-                            loadResolvedAd(adRequests, index + 1)
+                            loadResolvedAd(adRequests, index + 1, generation)
                             return@runOnMain
                         }
 
@@ -153,27 +124,27 @@ class AppOpenAdUtils internal constructor(
                         loadedSource = source
                         loadedAtMillis = SystemClock.elapsedRealtime()
                         isLoadingAd = false
-                        countLoadAppOpenAds = 0
                         AdMediationDebugLogger.logLoadSuccess(
                             format = "APP_OPEN",
                             adUnitId = source.unitId,
                             ad = ad,
                             sourceLabel = source.debugLabel()
                         )
-                        notifyPreloadComplete(true)
+
                         showPendingAdIfAvailable()
                     }
                 }
 
                 override fun onAdFailedToLoad(adError: LoadAdError) {
                     runOnMain {
+                        if (generation != loadGeneration || !isPendingShowAd) return@runOnMain
                         AdMediationDebugLogger.logLoadFailure(
                             format = "APP_OPEN",
                             adUnitId = source.unitId,
                             error = adError,
                             sourceLabel = source.debugLabel()
                         )
-                        loadResolvedAd(adRequests, index + 1)
+                        loadResolvedAd(adRequests, index + 1, generation)
                     }
                 }
             }
@@ -191,7 +162,7 @@ class AppOpenAdUtils internal constructor(
     }
 
     /**
-     * Use the cached ad first; join an existing preload when it is still loading.
+     * Load only while the foreground Welcome Back screen is waiting.
      */
     fun showAdIfAvailable(
         activity: AppCompatActivity,
@@ -268,7 +239,6 @@ class AppOpenAdUtils internal constructor(
                 isShowingAd = false
                 adsManager.updateIsShowingFullScreenAd(false)
                 onShowAdCompleteListener.onShowAdComplete()
-                preload()
             }
         }
         shownAd.adEventCallback = object : AppOpenAdEventCallback {
@@ -389,7 +359,10 @@ class AppOpenAdUtils internal constructor(
         }
         isPendingShowAd = isPending
         if (!isPending) {
-            // Cancel only the show opportunity; an unused or late-loaded ad stays cached.
+            // Invalidate late callbacks so a cancelled load cannot seed the next resume.
+            ++loadGeneration
+            isLoadingAd = false
+            clearCachedAd()
             pendingShowActivity = null
             pendingShowAdCompleteListener = null
         }
@@ -407,12 +380,6 @@ class AppOpenAdUtils internal constructor(
         appOpenAd = null
         loadedSource = null
         loadedAtMillis = 0L
-    }
-
-    private fun notifyPreloadComplete(loaded: Boolean) {
-        val listeners = preloadListeners.toList()
-        preloadListeners.clear()
-        listeners.forEach { it(loaded) }
     }
 
     private fun runOnMain(action: () -> Unit) {

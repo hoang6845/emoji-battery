@@ -15,15 +15,15 @@ open class IntroFragment<VM : IntroViewModel> : BaseFragment<FragmentIntroBindin
 
     override fun initView() {
         val route = arguments?.getString("screen_id")
-        val index = when (route) { ScreenIds.INTRO_2 -> 1; ScreenIds.INTRO_3 -> 2; ScreenIds.INTRO_5 -> 3; else -> 0 }
+        val index = when (route) { ScreenIds.INTRO_2 -> 1; ScreenIds.INTRO_4 -> 2; ScreenIds.INTRO_5 -> 3; else -> 0 }
         viewModel.showPage(index)
         renderPage(index)
     }
 
     override fun initListener() {
         binding.root.onSwipe = { forward ->
-            val current = viewModel.page.value ?: 0
-            val pages = listOf(ScreenIds.INTRO_1, ScreenIds.INTRO_2, ScreenIds.INTRO_3, ScreenIds.INTRO_5)
+            val pages = listOf(ScreenIds.INTRO_1, ScreenIds.INTRO_2, ScreenIds.INTRO_3, ScreenIds.INTRO_4, ScreenIds.INTRO_5)
+            val current = pages.indexOf(arguments?.getString("screen_id"))
             val target = current + if (forward) 1 else -1
             if (target in pages.indices) (requireActivity() as MainActivity).openScreen(pages[target], false)
         }
@@ -31,8 +31,9 @@ open class IntroFragment<VM : IntroViewModel> : BaseFragment<FragmentIntroBindin
         binding.buttonNext.setOnClickListener {
             val current = viewModel.page.value ?: 0
             if (current < images.lastIndex) {
-                val next = current + 1
-                val route = listOf(ScreenIds.INTRO_1, ScreenIds.INTRO_2, ScreenIds.INTRO_3, ScreenIds.INTRO_5)[next]
+                val pages = listOf(ScreenIds.INTRO_1, ScreenIds.INTRO_2, ScreenIds.INTRO_3, ScreenIds.INTRO_4, ScreenIds.INTRO_5)
+                val next = pages.indexOf(arguments?.getString("screen_id")) + 1
+                val route = pages[next]
                 (requireActivity() as MainActivity).openScreen(route, false)
             } else {
                 requireContext().getSharedPreferences("emoji_battery", 0).edit().putBoolean("intro_complete", true).apply()
@@ -54,7 +55,7 @@ open class IntroFragment<VM : IntroViewModel> : BaseFragment<FragmentIntroBindin
         binding.buttonNext.text = if (index == images.lastIndex) getString(R.string.intro_get_started) else getString(R.string.intro_next)
         binding.introInlineNext.text = binding.buttonNext.text
         binding.buttonSkip.isVisible = false
-        val adPage = index == 1 || index == 3
+        val adPage = index == 1 || index == 2
         binding.introInlineNext.isVisible = adPage
         binding.buttonNext.isVisible = !adPage
         binding.textDescription.textSize = if (adPage) 16f else if (index == 3) 20f else 18f
@@ -76,9 +77,9 @@ open class IntroFragment<VM : IntroViewModel> : BaseFragment<FragmentIntroBindin
                     if (height != null) this.height = (height * verticalScale).toInt()
                 }
             }
-            place(binding.imageIntro, 0f, if (index == 2) -22f else 0f, 412f, 732f)
-            val fadeY = if (index == 0) 558f else if (index == 2) 520f else 608f
-            place(binding.introArtFade, 0f, fadeY, 412f, if (index == 0) 174f else if (index == 2) 267f else 124f)
+            place(binding.imageIntro, 0f, 0f, 412f, 732f)
+            val fadeY = if (index == 0) 558f else 608f
+            place(binding.introArtFade, 0f, fadeY, 412f, if (index == 0) 174f else 124f)
 
         }
         binding.root.doOnLayout { layoutPage() }

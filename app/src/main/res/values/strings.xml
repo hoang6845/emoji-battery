@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name" translatable="false">Emoji Battery: Icon Themes</string>
+    <string name="help_select_app_title">Select “%1$s”</string>
+    <string name="help_select_app_description">Find and tap &lt;font color=\'#2CA1DB\'&gt;%1$s&lt;/font&gt;</string>
     <string name="splash_loading_ads">This action can contain ads</string>
     <string name="intro_one_title">Make every charge feel alive</string>
     <string name="intro_one_body">Bring your battery to life with playful emoji moments.</string>
@@ -55,7 +57,7 @@
     <string name="pet_count">Get Your Pet (0/6)</string>
     <string name="add_new">＋\nAdd new</string>
     <string name="choose_your_pet">Choose Your Pet</string>
-    <string name="view_more">View more  ››</string>
+    <string name="view_more">View more  </string>
     <string name="pet_settings">Pet settings</string>
     <string name="position">↕   Position</string>
     <string name="movement">〰   Movement</string>

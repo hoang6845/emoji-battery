@@ -38,6 +38,14 @@ abstract class BaseFeatureFragment<VM : BaseViewModel> :
     private fun catalogKey(): String? = when {
         screen == ScreenIds.HOME || screen == ScreenIds.THEME_CATEGORY -> "battery_styles"
         ScreenRouter.isSticker(screen) -> "stickers"
+        screen in setOf(ScreenIds.ANIMATION, ScreenIds.ANIMATION_MORE, ScreenIds.CHARGE_SUCCESS) ->
+            arguments?.getString("charging_tab").let {
+                if (it == ScreenIds.WALLPAPER) "wallpapers" else "charging_animations"
+            }
+        screen in setOf(ScreenIds.WALLPAPER, ScreenIds.WALLPAPER_MORE) ->
+            arguments?.getString("charging_tab").let {
+                if (it == ScreenIds.ANIMATION) "charging_animations" else "wallpapers"
+            }
         else -> null
     }
     private fun catalogSignatureValue(): String = if (screen == ScreenIds.SEARCH)
@@ -126,7 +134,10 @@ abstract class BaseFeatureFragment<VM : BaseViewModel> :
                 .inflate(R.layout.layout_catalog_retry_button, this, false).apply {
                 setOnClickListener { retryCatalog() }
             })
-            binding.featureContent.addView(this, 0)
+            val statusHost = if (ScreenRouter.isCharging(screen))
+                binding.root.findViewById<android.view.ViewGroup>(R.id.feature_charging)
+            else binding.featureContent
+            statusHost.addView(this, 0)
             catalogStatus = this
         }
         status.isVisible = empty || !validatedNetwork
@@ -213,6 +224,8 @@ abstract class BaseFeatureFragment<VM : BaseViewModel> :
         }
         val mainTab = ScreenRouter.isMainTab(screen) || home
         val fullBleedPreview = screen == ScreenIds.CHARGE_PREVIEW || screen == ScreenIds.BATTERY_PREVIEW
+        binding.root.findViewById<View>(R.id.charging_content_host).isVisible =
+            ScreenRouter.isCharging(screen) && !fullBleedPreview
         binding.featureScroll.isVisible = !fullBleedPreview && !ScreenRouter.isCharging(screen)
         binding.root.findViewById<View>(R.id.charging_full_screen).isVisible = screen == ScreenIds.CHARGE_PREVIEW
         binding.root.findViewById<View>(R.id.battery_preview_screen).isVisible = screen == ScreenIds.BATTERY_PREVIEW

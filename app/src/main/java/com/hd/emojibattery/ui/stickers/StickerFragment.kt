@@ -17,7 +17,7 @@ import com.hd.emojibattery.R
 import com.hd.emojibattery.ui.common.BaseFeatureFragment
 import com.hd.emojibattery.ui.common.CatalogAdapter
 import com.hd.emojibattery.ui.common.CategoryAdapter
-import com.hd.emojibattery.ui.common.categoryDisplayName
+import com.hd.emojibattery.ui.common.createCategoryDialog
 import com.hd.emojibattery.ui.common.toCatalogEntries
 import com.hd.emojibattery.ui.navigation.ScreenIds
 
@@ -267,9 +267,18 @@ open class StickerFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
         panel.findViewById<View>(R.id.sticker_add_heading).isVisible = editing
         panel.findViewById<View>(R.id.sticker_hot).setOnClickListener { prefs.edit().putString("sticker_category", "All").apply(); bindFeature() }
         panel.findViewById<View>(R.id.sticker_sort).setOnClickListener {
-            androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle("Choose category")
-                .setItems(categories.map(::categoryDisplayName).toTypedArray()) { _, index -> prefs.edit().putString("sticker_category", categories[index]).apply(); bindFeature() }
-                .show().also { trackDialog(it) }
+            val dialog = createCategoryDialog(requireContext(), categories) { category ->
+                prefs.edit().putString("sticker_category", category).apply()
+                updateCatalog()
+                val recycler = panel.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.sticker_categories)
+                (recycler.adapter as? CategoryAdapter)?.submit(categories, category)
+                val position = categories.indexOf(category)
+                if (position >= 0) {
+                    (recycler.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(position, 0)
+                }
+            }
+            trackDialog(dialog)
+            dialog.show()
         }
         panel.findViewById<View>(R.id.search_suggestions).isVisible = screen == ScreenIds.SEARCH
         panel.findViewById<View>(R.id.sticker_search).isVisible = screen == ScreenIds.SEARCH

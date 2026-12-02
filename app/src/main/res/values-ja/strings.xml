@@ -55,7 +55,7 @@
     <string name="pet_count">ペットを飼おう (0/6)</string>
     <string name="add_new">＋\n新規追加</string>
     <string name="choose_your_pet">ペットを選んでください</string>
-    <string name="view_more">もっと見る ››</string>
+    <string name="view_more">もっと見る </string>
     <string name="pet_settings">ペットの設定</string>
     <string name="position">↕ 位置</string>
     <string name="movement">〰移動</string>

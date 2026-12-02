@@ -16,6 +16,10 @@ import com.hd.emojibattery.ui.navigation.ScreenRouter
 
 /** Owns Language independently; MainActivity remains underneath for the result. */
 class LanguageActivity : AppCompatActivity() {
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(LanguagePreference.wrap(newBase))
+    }
+
     val batteryAds by lazy { BatteryAds(this) }
     val fromOnboarding get() = intent.getBooleanExtra("from_onboarding", true)
 

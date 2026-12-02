@@ -30,21 +30,6 @@ open class ChargingFragment<VM : ChargingViewModel> : BaseFeatureFragment<VM>() 
         successSheet = null
         super.onDestroyView()
     }
-    override fun initView() {
-        super.initView()
-        val panel = view<View>(R.id.feature_charging)
-        fun updateFooterSpace() {
-            val footerHeight =
-                if (binding.featureFooter.visibility == View.VISIBLE) binding.featureFooter.height else 0
-            panel.setPadding(
-                panel.paddingLeft, panel.paddingTop, panel.paddingRight,
-                footerHeight + (8 * resources.displayMetrics.density).toInt()
-            )
-        }
-        binding.featureFooter.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateFooterSpace() }
-        updateFooterSpace()
-    }
-
     private fun selectChargingTab(tab: String) {
         if (arguments?.getString("charging_tab", screen) == tab) return
         arguments?.putString("charging_tab", tab)
@@ -277,14 +262,16 @@ open class ChargingFragment<VM : ChargingViewModel> : BaseFeatureFragment<VM>() 
         val displayed = if (more) entries.filter { it.id in allowed } else entries
         val landscape = resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val columns = if (landscape && !more) 2 else 3
-        val cardHeight = if (more) 145 else 174
         // A bounded viewport lets RecyclerView recycle off-screen media cards.
-        grid.setHasFixedSize(true)
+        // The inline native slot can change height after attachment. Allow its
+        // requestLayout to reach the grid so the remaining rows fill the viewport.
+        grid.setHasFixedSize(false)
         if (grid.layoutManager == null) grid.layoutManager =
             GridLayoutManager(requireContext(), columns)
         val adapter = (grid.adapter as? CatalogAdapter).takeIf { grid.tag == dataKey }
             ?: CatalogAdapter(
-                cardHeight = cardHeight, chargingStyle = true, showFavorite = !more,
+                cardHeight = null, chargingStyle = true, showFavorite = !more,
+                itemLayoutRes = if (more) R.layout.item_charging_catalog_more else R.layout.item_charging_catalog,
                 imageScaleType = if (wallpaper) android.widget.ImageView.ScaleType.FIT_XY else null,
                 selection = {
                     com.hd.emojibattery.runtime.AppliedContent.selected(

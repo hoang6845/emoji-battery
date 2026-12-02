@@ -23,8 +23,23 @@ class StatusRenderer(
     private val prefs: android.content.SharedPreferences = AppliedContent.prefs(context),
     private val useLiveNetwork: Boolean = false
 ) : FrameLayout(context) {
+    private var trollBattery: TrollBatteryConfig? = null
+    fun setTrollBattery(config: TrollBatteryConfig) {
+        trollBattery = config
+        // Put Emotion in the free space after the clock, away from the Troll artwork.
+        if (emotion.parent !== row) {
+            (emotion.parent as? android.view.ViewGroup)?.removeView(emotion)
+            row.addView(emotion, 1, LinearLayout.LayoutParams(1, 1).apply {
+                marginStart = dp(4)
+            })
+        }
+        refreshSettings()
+        update()
+    }
     private fun selected(slot: String): org.json.JSONObject? =
-        runCatching { org.json.JSONObject(prefs.getString("applied_$slot", "").orEmpty()) }.getOrNull()
+        if (trollBattery != null && slot in setOf("battery", "battery_component")) {
+            runCatching { org.json.JSONObject(trollBattery!!.artwork) }.getOrNull()
+        } else runCatching { org.json.JSONObject(prefs.getString("applied_$slot", "").orEmpty()) }.getOrNull()
     companion object {
         val chargeStyles = intArrayOf(R.drawable.status_charge_style_0, R.drawable.status_charge_style_1, R.drawable.status_charge_style_2, R.drawable.status_charge_style_3, R.drawable.status_charge_style_4, R.drawable.status_charge_style_5, R.drawable.status_charge_style_6, R.drawable.status_charge_style_7)
     }
@@ -54,6 +69,7 @@ class StatusRenderer(
     private val date = TextView(context)
     private val charge = ImageView(context)
     private var chargeAnimator: android.animation.ObjectAnimator? = null
+    private var batteryReceiverRegistered = false
     private val batteryReceiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) { update() }
     }
@@ -83,7 +99,10 @@ class StatusRenderer(
     private fun media(view: ImageView, url: String) {
         if (loadedUrls[view] == url) return
         loadedUrls[view] = url
-        if (url.isBlank()) MediaAssets.clear(view) else MediaAssets.load(view, url)
+        if (url.isBlank()) MediaAssets.clear(view) else MediaAssets.load(view, url) { loaded ->
+            // Refit the battery once its actual artwork dimensions are available.
+            if (view === batteryArt && loaded) refreshSettings()
+        }
     }
 
     init {
@@ -156,6 +175,8 @@ class StatusRenderer(
             percentage.textSize = it.toFloat()
             mobileData.textSize = it.toFloat()
         }
+        trollBattery?.let { percentage.textSize = it.textSize.toFloat() }
+        percentage.visibility = if (trollBattery?.showNumber != false) View.VISIBLE else View.GONE
         listOf(mobileSignal, wifi, charge).forEach { dimensions(it, dp(iconSize).coerceAtMost(barHeight), dp(iconSize).coerceAtMost(barHeight)) }
         changed("percentageColor", prefs.getInt("status_percentage_color", prefs.getInt("status_color_1", 0xff27205f.toInt()))) { percentage.setTextColor(it) }
         changed("signalColor", prefs.getInt("status_icon_color_0", 0xff27205f.toInt())) { mobileSignal.setColorFilter(it); wifi.setColorFilter(it) }
@@ -169,22 +190,30 @@ class StatusRenderer(
         val needsSeparateLayers = prefs.getInt("size_${R.id.status_size_battery}", 35) != 35 ||
             prefs.getInt("size_${R.id.status_size_emotion}", 40) != 40 ||
             !prefs.getBoolean("status_part_emotion", true)
-        val composite = prefs.getBoolean("status_battery_composite", false) ||
-            (hasComponentArtwork && (needsSeparateLayers || AppliedContent.url(selected("battery")).isBlank()))
-        val showBattery = prefs.getBoolean("status_part_battery", true)
+        // Troll artwork is complete; status-bar Emotion settings must not cover it.
+        val composite = trollBattery == null && (prefs.getBoolean("status_battery_composite", false) ||
+            (hasComponentArtwork && (needsSeparateLayers || AppliedContent.url(selected("battery")).isBlank())))
+        val batteryUrl = AppliedContent.url(selected(if (composite) "battery_component" else "battery"))
+        val showBattery = (trollBattery?.emoji ?: prefs.getBoolean("status_part_battery", true)) &&
+            batteryUrl.isNotBlank()
         val emotionUrl = AppliedContent.url(selected("emotion"))
-        val showEmotion = composite && showBattery && prefs.getBoolean("status_part_emotion", true) && emotionUrl.isNotBlank()
-        val batterySize = size(R.id.status_size_battery, 35)
-        val batteryWidth = (batterySize * 2.2f).toInt()
+        val showEmotion = (trollBattery != null || composite) && showBattery &&
+            prefs.getBoolean("status_part_emotion", true) && emotionUrl.isNotBlank()
+        val batterySize = trollBattery?.let { dp(it.size).coerceAtMost(barHeight) } ?: size(R.id.status_size_battery, 35)
+        val artwork = batteryArt.drawable
+        val batteryWidth = if (artwork != null && artwork.intrinsicWidth > 0 && artwork.intrinsicHeight > 0) {
+            (batterySize.toFloat() * artwork.intrinsicWidth / artwork.intrinsicHeight).toInt().coerceAtLeast(1)
+        } else batterySize
         val emotionSize = size(R.id.status_size_emotion, 40)
         // The emoji is a sibling over the battery artwork, with enough host space of its own.
         // Its bounds must not be clipped to the smaller battery's dimensions.
-        dimensions(batteryHost, maxOf(batteryWidth, if (showEmotion) emotionSize else 0), maxOf(batterySize, if (showEmotion) emotionSize else 0))
+        val overlayEmotion = showEmotion && trollBattery == null
+        dimensions(batteryHost, maxOf(batteryWidth, if (overlayEmotion) emotionSize else 0), maxOf(batterySize, if (overlayEmotion) emotionSize else 0))
         dimensions(batteryArt, batteryWidth, batterySize)
         dimensions(emotion, emotionSize, emotionSize)
         batteryHost.visibility = if (showBattery) View.VISIBLE else View.GONE
         emotion.visibility = if (showEmotion) View.VISIBLE else View.GONE
-        media(batteryArt, if (showBattery) AppliedContent.url(selected(if (composite) "battery_component" else "battery")) else "")
+        media(batteryArt, if (showBattery) batteryUrl else "")
         media(emotion, if (showEmotion) emotionUrl else "")
     }
 
@@ -206,7 +235,15 @@ class StatusRenderer(
         val battery = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = battery?.getIntExtra(BatteryManager.EXTRA_LEVEL, 100) ?: 100
         val scale = battery?.getIntExtra(BatteryManager.EXTRA_SCALE, 100)?.coerceAtLeast(1) ?: 100
-        percentage.text = "${(level * 100 / scale).coerceIn(0, 100)}%"
+        val realPercentage = (level * 100 / scale).coerceIn(0, 100)
+        val value = trollBattery?.let {
+            when {
+                it.real -> realPercentage
+                it.random -> kotlin.random.Random.nextInt(0, 1000)
+                else -> it.number
+            }
+        } ?: realPercentage
+        percentage.text = "$value%"
         val pluggedIn = (battery?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0) != 0
         val showCharge = pluggedIn
         charge.visibility = if (showCharge) View.VISIBLE else View.GONE
@@ -227,9 +264,12 @@ class StatusRenderer(
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         refreshSettings()
-        androidx.core.content.ContextCompat.registerReceiver(context, batteryReceiver,
-            IntentFilter(Intent.ACTION_BATTERY_CHANGED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
-        if (useLiveNetwork) {
+        if (!batteryReceiverRegistered) {
+            androidx.core.content.ContextCompat.registerReceiver(context, batteryReceiver,
+                IntentFilter(Intent.ACTION_BATTERY_CHANGED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+            batteryReceiverRegistered = true
+        }
+        if (useLiveNetwork && !networkCallbackRegistered) {
             connectivity.registerDefaultNetworkCallback(networkCallback)
             networkCallbackRegistered = true
             updateNetwork()
@@ -241,7 +281,10 @@ class StatusRenderer(
             connectivity.unregisterNetworkCallback(networkCallback)
             networkCallbackRegistered = false
         }
-        context.unregisterReceiver(batteryReceiver)
+        if (batteryReceiverRegistered) {
+            context.unregisterReceiver(batteryReceiver)
+            batteryReceiverRegistered = false
+        }
         chargeAnimator?.cancel()
         chargeAnimator = null
         dateJob?.cancel()

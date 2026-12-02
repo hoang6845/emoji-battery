@@ -18,6 +18,7 @@ import com.hd.emojibattery.MainActivity
 import com.hd.emojibattery.R
 import com.hd.emojibattery.ui.navigation.ScreenIds as S
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 import tpt.dev.monetization.ads.AdsManager
 import tpt.dev.monetization.ads.PrepareLoadingAdsDialog
 import tpt.dev.monetization.ads.nativeAd.view.ViewNativeAd
@@ -38,6 +39,32 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
     private var unbind: (() -> Unit)? = null
     private var cancelOpportunity: (() -> Unit)? = null
     private var activeDialog: android.app.Dialog? = null
+    private var closed = false
+
+    private fun hostAlive() = !closed && !activity.isFinishing && !activity.isDestroyed
+
+    private fun dismissSafely(dialog: android.app.Dialog?) {
+        try {
+            if (dialog?.isShowing == true) dialog.dismiss()
+        } catch (error: IllegalArgumentException) {
+            android.util.Log.w("BatteryAds", "Ad window already detached", error)
+        }
+    }
+
+    private fun continueWhenResumed(source: Fragment, owner: LifecycleOwner, next: () -> Unit) {
+        owner.lifecycleScope.launch {
+            while (hostAlive()) {
+                owner.lifecycle.withResumed { }
+                // Also defer when withResumed was suspended until lifecycle dispatch.
+                yield()
+                if (!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) continue
+                if (hostAlive() && !activity.supportFragmentManager.isStateSaved &&
+                    source.isAdded && source.viewLifecycleOwnerLiveData.value === owner &&
+                    activity.supportFragmentManager.findFragmentById(R.id.main_container) === source) next()
+                return@launch
+            }
+        }
+    }
     private var suppressInterUntil = 0L
     private var lastCollapseExpansion = Long.MIN_VALUE
     private var languageReloadSelected = false
@@ -108,9 +135,7 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
             finished = true
             gate.close()
             handler.removeCallbacks(timeout)
-            owner.lifecycleScope.launch {
-                owner.lifecycle.withResumed { if (current()) next() }
-            }
+            continueWhenResumed(source, owner, next)
         }
         fun ready() {
             owner.lifecycleScope.launch {
@@ -161,7 +186,7 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
         if (busy) return // Ignore double taps while the first route owns the opportunity.
         prepare(target) // Native request starts BEFORE inter / destination navigation.
         if (source !is com.hd.emojibattery.ui.common.BaseFeatureFragment<*> ||
-            target in setOf(S.LANGUAGE, S.INTRO_1, S.INTRO_2, S.INTRO_3, S.INTRO_5, S.SPLASH, S.PAYWALL, S.PREMIUM) ||
+            target in setOf(S.LANGUAGE, S.INTRO_1, S.INTRO_2, S.INTRO_3, S.INTRO_4, S.INTRO_5, S.SPLASH, S.PAYWALL, S.PREMIUM) ||
             SystemClock.elapsedRealtime() < suppressInterUntil) {
             next(); return
         }
@@ -170,9 +195,12 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
 
     /** The navigation opportunity owns a finite 3s load + prepare deadline. */
     fun showInterstitial(source: Fragment, key: String, waitForHigh: Boolean = false, next: () -> Unit) {
+        if (!hostAlive() || activity.supportFragmentManager.isStateSaved) return
         if (!enabled()) { next(); return }
         if (busy) return
+        if (!BatteryAdsConfig.canShowInAppInter()) { next(); return }
         val owner = source.viewLifecycleOwnerLiveData.value ?: run { next(); return }
+        if (!source.isAdded || !owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
         val deadline = SystemClock.elapsedRealtime() + 3000L
         inter.setCustomShowInterval(key, 0L)
         busy = true
@@ -180,7 +208,6 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
         var presented = false
         val loading = PrepareLoadingAdsDialog(activity)
         activeDialog = loading
-        loading.show()
         lateinit var timeout: Runnable
         lateinit var observer: DefaultLifecycleObserver
         fun alive() = !done && !activity.isFinishing && !activity.isDestroyed &&
@@ -191,17 +218,13 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
             done = true
             handler.removeCallbacks(timeout)
             owner.lifecycle.removeObserver(observer)
-            loading.dismiss()
+            dismissSafely(loading)
             activeDialog = null
             cancelOpportunity = null
             busy = false
             // Invalidate callbacks from timed-out/abandoned loads, including a late high.
             if (!presented) inter.remove(key) else prepared.remove(key)
-            if (continueRoute) owner.lifecycleScope.launch {
-                owner.lifecycle.withResumed {
-                    if (source.isAdded && source.viewLifecycleOwnerLiveData.value === owner) next()
-                }
-            }
+            if (continueRoute) continueWhenResumed(source, owner, next)
         }
         timeout = Runnable { if (!presented) finish(true) }
         observer = object : DefaultLifecycleObserver {
@@ -211,19 +234,35 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
         cancelOpportunity = { finish(false) }
         owner.lifecycle.addObserver(observer)
         handler.postDelayed(timeout, 3000L)
+        try {
+            loading.show()
+        } catch (error: android.view.WindowManager.BadTokenException) {
+            android.util.Log.w("BatteryAds", "Host window unavailable for interstitial", error)
+            finish(true)
+            return
+        } catch (error: android.view.WindowManager.InvalidDisplayException) {
+            android.util.Log.w("BatteryAds", "Host display unavailable for interstitial", error)
+            finish(true)
+            return
+        }
         fun showReady() {
             // Leave room for the manager's 500ms preparation; never extend the loading budget.
             if (!alive() || deadline - SystemClock.elapsedRealtime() <= 550L) { finish(true); return }
             inter.showGuarded(activity, key,
-                shouldShow = { alive() && enabled() && SystemClock.elapsedRealtime() < deadline },
-                onAdClosed = { finish(true) },
+                shouldShow = { alive() && enabled() && BatteryAdsConfig.canShowInAppInter() &&
+                    SystemClock.elapsedRealtime() < deadline },
+                onAdClosed = { wasShown ->
+                    if (wasShown) BatteryAdsConfig.markInAppInterClosed()
+                    finish(true)
+                },
                 // Reserve presentation before the host pauses, but keep loading covered
                 // until the SDK confirms that its fullscreen content is visible.
                 onAdPresenting = { presented = true; handler.removeCallbacks(timeout) },
                 onAdShowed = {
+                    if (done) return@showGuarded
                     presented = true
                     handler.removeCallbacks(timeout)
-                    loading.dismiss()
+                    dismissSafely(loading)
                 })
         }
         fun fallback() {
@@ -284,7 +323,7 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
             if (screen == S.LANGUAGE) languageAdComplete.value = true
             return
         }
-        if (screen in setOf(S.INTRO_2, S.INTRO_3, S.INTRO_5)) {
+        if (screen in setOf(S.INTRO_2, S.INTRO_3, S.INTRO_4)) {
             BatteryAdPlacements.native(screen)?.let { key ->
                 // Re-entering an intro always starts a new opportunity, even when
                 // its remote configuration disables automatic background refill.
@@ -361,13 +400,13 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
         } else if (nativeKey != null && nativeKey !in oneShotConsumed) {
             // Inflate the actual ad layout before loading: skeleton and creative share
             // the same measured space, including the inline intro placements.
-            val introNative = screen == S.INTRO_2 || fullNative || screen == S.INTRO_5
+            val introNative = screen == S.INTRO_2 || fullNative || screen == S.INTRO_4
             val loadingIntroView = if (introNative && ads.isConfiguredPlacementEnabled(nativeKey)) ViewNativeAd(activity).apply {
                 val layout = ads.resolveNativeLayoutRes(activity, nativeKey)
                 setLayoutNativeAd(if (layout != 0) layout else if (fullNative)
                     tpt.dev.monetization.R.layout.battery_native_full
                     else tpt.dev.monetization.R.layout.battery_native_onboard)
-                if (fullNative) onCollapseRequested = { (activity as MainActivity).openScreen(S.INTRO_5, false) }
+                if (fullNative) onCollapseRequested = { (activity as MainActivity).openScreen(S.INTRO_4, false) }
                 host.addView(this, FrameLayout.LayoutParams(-1, if (fullNative) -1 else -2))
                 host.visibility = View.VISIBLE
             } else null
@@ -407,7 +446,7 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
                                 positionDock(false)
                             }
                         } else if (loadingIntroView == null && layout != 0) view.setLayoutNativeAd(layout)
-                        if (fullNative) view.onCollapseRequested = { (activity as MainActivity).openScreen(S.INTRO_5, false) }
+                        if (fullNative) view.onCollapseRequested = { (activity as MainActivity).openScreen(S.INTRO_4, false) }
                         view.populate(ad)
                         if (view.parent == null) host.addView(view, FrameLayout.LayoutParams(-1, if (fullNative) -1 else -2))
                         host.visibility = View.VISIBLE
@@ -639,11 +678,12 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
     private fun unavailable() = Toast.makeText(activity, R.string.battery_ad_unavailable, Toast.LENGTH_SHORT).show()
     fun canResumeAd() = !busy && activeDialog?.isShowing != true && nativeDialogs.none { it.isShowing }
     fun close() {
+        closed = true
         cancelOpportunity?.invoke()
         unbind?.invoke()
-        activeDialog?.dismiss()
+        dismissSafely(activeDialog)
         activeDialog = null
-        nativeDialogs.toList().forEach { it.dismiss() }
+        nativeDialogs.toList().forEach { dismissSafely(it) }
         nativeDialogs.clear()
         handler.removeCallbacksAndMessages(null)
     }

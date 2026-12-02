@@ -6,21 +6,31 @@ import androidx.recyclerview.widget.RecyclerView
 import com.hd.emojibattery.data.RemoteImageLoader
 import com.hd.emojibattery.databinding.ItemCatalogCardBinding
 import org.json.JSONArray
+import androidx.annotation.Keep
+import com.google.gson.annotations.SerializedName
 
+@Keep
 data class CatalogEntry(
+    @SerializedName("id")
     val id: String,
+    @SerializedName("name")
     val name: String,
+    @SerializedName("emoji")
     val emoji: String,
+    @SerializedName("imageUrl")
     val imageUrl: String,
+    @SerializedName("color")
     val color: String = "#F7F6FF",
+    @SerializedName("favorite")
     val favorite: Boolean = false,
+    @SerializedName("locked")
     val locked: Boolean = false
 )
 
 class CatalogAdapter(
     private val onSelected: (CatalogEntry) -> Unit,
     private val onFavorite: (CatalogEntry) -> Unit = {},
-    private val cardHeight: Int = 109,
+    private val cardHeight: Int? = 109,
     private val petStyle: Boolean = false,
     private val chargingStyle: Boolean = false,
     private val stickerStyle: Boolean = false,
@@ -32,7 +42,9 @@ class CatalogAdapter(
     private val statusBackgroundStyle: Boolean = false,
     private val showEditBadge: Boolean = false,
     private val onEdit: ((CatalogEntry) -> Unit)? = null,
-    private val showNativeAd: Boolean = true
+    private val showNativeAd: Boolean = true,
+    private val imagePaddingDp: Int = 0,
+    @androidx.annotation.LayoutRes private val itemLayoutRes: Int = com.hd.emojibattery.R.layout.item_catalog_card
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private val differ = androidx.recyclerview.widget.AsyncListDiffer(object : androidx.recyclerview.widget.ListUpdateCallback {
         override fun onInserted(position: Int, count: Int) = notifyDataSetChanged()
@@ -126,12 +138,16 @@ class CatalogAdapter(
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         if (viewType == 1) return AdHolder(com.hd.emojibattery.ads.CatalogNativeSlot(parent.context))
-        val binding = ItemCatalogCardBinding.inflate(LayoutInflater.from(parent.context), parent, false)
+        val binding = ItemCatalogCardBinding.bind(LayoutInflater.from(parent.context).inflate(itemLayoutRes, parent, false))
         val manager = (parent as? RecyclerView)?.layoutManager as? androidx.recyclerview.widget.LinearLayoutManager
-        binding.root.layoutParams.height = (cardHeight * parent.resources.displayMetrics.density).toInt()
+        cardHeight?.let { binding.root.layoutParams.height = (it * parent.resources.displayMetrics.density).toInt() }
         if (manager?.orientation == RecyclerView.HORIZONTAL) binding.root.layoutParams.width = (cardWidth * parent.resources.displayMetrics.density).toInt()
         binding.catalogFavorite.visibility = if (showFavorite) android.view.View.VISIBLE else android.view.View.GONE
         imageScaleType?.let { binding.catalogImage.scaleType = it }
+        if (imagePaddingDp > 0) {
+            val padding = (imagePaddingDp * parent.resources.displayMetrics.density).toInt()
+            binding.catalogImage.setPadding(padding, padding, padding, padding)
+        }
         if (statusBackgroundStyle) {
             val density = parent.resources.displayMetrics.density
             fun roundedOutline(radius: Float) = object : android.view.ViewOutlineProvider() {
@@ -276,10 +292,13 @@ class CatalogAdapter(
                     val fragment = host?.supportFragmentManager?.findFragmentById(com.hd.emojibattery.R.id.main_container)
                     val select = {
                         onSelected(chosen)
-                        binding.catalogLock.visibility = android.view.View.GONE
+                        if (!petStyle || !com.hd.emojibattery.ads.SessionUnlocks.isLocked(binding.root.context, chosen.id)) {
+                            binding.catalogLock.visibility = android.view.View.GONE
+                        }
                         refreshSelection()
                     }
-                    if (host != null && fragment != null && chosen.locked) {
+                    // Pet selection checks slot access before requesting the item reward.
+                    if (!petStyle && host != null && fragment != null && chosen.locked) {
                         host.batteryAds.unlock(fragment, chosen.id, select)
                     } else select()
                 }

@@ -10,6 +10,13 @@ import com.hd.emojibattery.GestureAccessibilityService
 
 /** Always identify this installed app, including applicationId suffixes, in permission links. */
 object AppSettings {
+    fun isAccessibilityConfigured(context: Context): Boolean {
+        val component = ComponentName(context, GestureAccessibilityService::class.java)
+        val enabled = Settings.Secure.getString(context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).orEmpty()
+        return enabled.split(':').any { ComponentName.unflattenFromString(it) == component }
+    }
+
     private fun accessibilityComponent(context: Context) =
         ComponentName(context, GestureAccessibilityService::class.java).flattenToString()
 

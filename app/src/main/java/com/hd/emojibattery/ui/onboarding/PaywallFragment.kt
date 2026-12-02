@@ -135,13 +135,13 @@ class PaywallFragment : BaseFragment<FragmentPaywallBinding, PaywallViewModel>()
                 "yearly_premium" -> {
                     val formatter = NumberFormat.getCurrencyInstance().apply {
                         currency = Currency.getInstance(phase.priceCurrencyCode)
-                        minimumFractionDigits = 0
-                        maximumFractionDigits = 0
-                        roundingMode = RoundingMode.DOWN
+                        minimumFractionDigits = 2
+                        maximumFractionDigits = 2
+                        roundingMode = RoundingMode.HALF_UP
                     }
                     val weekly = BigDecimal.valueOf(phase.priceAmountMicros).divide(BigDecimal(52000000), 6, RoundingMode.HALF_UP)
-                    binding.priceYearly.text = "${formatter.format(weekly)}/week"
-                    binding.priceYearlyTotal.text = "${phase.formattedPrice}/year"
+                    binding.priceYearly.text = "${phase.formattedPrice}/year"
+                    binding.priceYearlyTotal.text = "${formatter.format(weekly)}/week"
                 }
             }
         }

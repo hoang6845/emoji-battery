@@ -38,7 +38,9 @@ abstract class OverlayService : Service() {
         if (!permitted) { stopSelf(); return START_NOT_STICKY }
         clearWindows()
         render()
-        return START_NOT_STICKY
+        // Recreate applied overlays from persisted preferences after process death.
+        // Explicit STOP and missing permission above must still stay stopped.
+        return START_STICKY
     }
     protected abstract fun render()
     protected open fun onStopRequested() = Unit

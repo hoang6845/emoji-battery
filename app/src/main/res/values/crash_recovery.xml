@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crash_recovery_title">Something went wrong</string>
+    <string name="crash_recovery_message">The app stopped unexpectedly. You can reopen it and try again.</string>
+    <string name="crash_recovery_restart">Reopen app</string>
+    <string name="crash_recovery_close">Close</string>
+</resources>

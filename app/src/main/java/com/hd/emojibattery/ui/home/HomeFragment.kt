@@ -4,12 +4,11 @@ import com.hd.emojibattery.runtime.Favorites
 import android.os.Bundle
 import android.view.View
 import androidx.core.view.isVisible
-import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.hd.emojibattery.R
 import com.hd.emojibattery.ui.common.BaseFeatureFragment
 import com.hd.emojibattery.ui.common.CatalogAdapter
-import com.hd.emojibattery.ui.common.CategoryAdapter
+import com.hd.emojibattery.ui.common.createCategoryDialog
 import com.hd.emojibattery.ui.common.toCatalogEntries
 import com.hd.emojibattery.ui.navigation.ScreenIds
 
@@ -101,7 +100,7 @@ open class HomeFragment<VM : HomeViewModel> : BaseFeatureFragment<VM>() {
         }, onFavorite = { item ->
             Favorites.set(prefs, "battery_styles", item.id, !item.favorite)
             itemsAdapter?.updateFavorite(item.id, !item.favorite)
-        })).also { adapter ->
+        }, imagePaddingDp = if (screen == ScreenIds.HOME) 10 else 0)).also { adapter ->
             val allowed =
                 com.hd.emojibattery.runtime.CatalogGroups.ids(content, "battery_styles", chosen)
             val entries = content.optJSONArray("battery_styles")
@@ -148,53 +147,10 @@ open class HomeFragment<VM : HomeViewModel> : BaseFeatureFragment<VM>() {
     }
 
     private fun showCategories(categories: List<String>) {
-        val context = requireContext()
-        val density = resources.displayMetrics.density
-        fun dp(value: Int) = (value * density).toInt()
-        fun rounded(color: Int, radius: Int) = android.graphics.drawable.GradientDrawable().apply {
-            setColor(color)
-            cornerRadius = dp(radius).toFloat()
+        val dialog = createCategoryDialog(requireContext(), categories) { category ->
+            selectCategory(category, categories)
         }
-
-        val dialog = android.app.Dialog(context)
-        val container = android.widget.LinearLayout(context).apply {
-            orientation = android.widget.LinearLayout.VERTICAL
-            gravity = android.view.Gravity.CENTER_HORIZONTAL
-        }
-        val list = androidx.recyclerview.widget.RecyclerView(context).apply {
-            layoutManager = GridLayoutManager(context, 3)
-            setPadding(dp(10), dp(24), dp(9), dp(25))
-            clipToPadding = false
-            background = rounded(android.graphics.Color.WHITE, 26)
-            adapter = CategoryAdapter(pillGrid = true) { category ->
-                dialog.dismiss()
-                selectCategory(category, categories)
-            }.also { it.submit(categories.filterNot { name -> name == "All" }, "") }
-        }
-        // Keep the seven-row Figma panel; allow scrolling on smaller displays.
-        val height =
-            minOf(dp(441), resources.displayMetrics.heightPixels - dp(160)).coerceAtLeast(dp(112))
-        container.addView(list, android.widget.LinearLayout.LayoutParams(-1, height))
-        val close = androidx.appcompat.widget.AppCompatImageButton(context).apply {
-            setImageResource(R.drawable.ic_home_category_close)
-            scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
-            setPadding(dp(6), dp(6), dp(6), dp(6))
-            background = rounded(0xffbfbfbf.toInt(), 43)
-            contentDescription = context.getString(R.string.home_category_close)
-            setOnClickListener { dialog.dismiss() }
-        }
-        container.addView(close, android.widget.LinearLayout.LayoutParams(dp(30), dp(30)).apply {
-            topMargin = dp(20)
-        })
-        dialog.setContentView(container)
         trackDialog(dialog)
         dialog.show()
-        dialog.window?.apply {
-            setBackgroundDrawableResource(android.R.color.transparent)
-            setLayout(minOf(dp(391), resources.displayMetrics.widthPixels - dp(22)), -2)
-            setGravity(android.view.Gravity.CENTER)
-            addFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setDimAmount(0.6f)
-        }
     }
 }

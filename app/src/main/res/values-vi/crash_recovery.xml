@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="crash_recovery_title">Đã xảy ra lỗi</string>
+    <string name="crash_recovery_message">Ứng dụng đã dừng đột ngột. Bạn có thể mở lại và thử tiếp.</string>
+    <string name="crash_recovery_restart">Mở lại ứng dụng</string>
+    <string name="crash_recovery_close">Đóng</string>
+</resources>

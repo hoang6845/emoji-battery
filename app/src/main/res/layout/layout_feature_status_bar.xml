@@ -60,8 +60,9 @@
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:minHeight="58dp"
-            android:gravity="center_vertical">
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:minHeight="58dp">
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -76,7 +77,8 @@
                     android:textColor="#27205F"
                     android:textSize="16sp" />
 
-                <TextView android:id="@+id/status_enable_label"
+                <TextView
+                    android:id="@+id/status_enable_label"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
@@ -93,7 +95,15 @@
                 android:gravity="center"
                 android:text="Start"
                 android:textColor="#FFFFFF"
-                android:textSize="14sp" /><androidx.appcompat.widget.SwitchCompat android:id="@+id/status_enabled" android:layout_width="60dp" android:layout_height="48dp" android:thumb="@drawable/toggle_thumb" android:track="@drawable/toggle_track" android:visibility="gone"/>
+                android:textSize="14sp" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/status_enabled"
+                android:layout_width="60dp"
+                android:layout_height="48dp"
+                android:thumb="@drawable/toggle_thumb"
+                android:track="@drawable/toggle_track"
+                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 

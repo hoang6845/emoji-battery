@@ -150,6 +150,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom"
             android:layout_marginHorizontal="45dp"
+            android:layout_marginBottom="8dp"
             android:fontFamily="@font/nunito_family"
             android:gravity="center"
             android:text="Select sticker below to preview them on your battery widget"

@@ -84,6 +84,7 @@ object ScreenAnalytics {
         ScreenIds.INTRO_3 -> "intro_3"
         ScreenIds.INTRO_1 -> "intro_1"
         ScreenIds.INTRO_2 -> "intro_2"
+        ScreenIds.INTRO_4 -> "intro_4"
         ScreenIds.INTRO_5 -> "intro_5"
         ScreenIds.LANGUAGE -> "language"
         ScreenIds.TEXT_NODE -> "text_node"

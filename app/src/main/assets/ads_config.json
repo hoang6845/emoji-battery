@@ -5,7 +5,8 @@
     "use_inter_splash_on_resume": false,
     "inter_high_preload_only": false,
     "two_floor_placements": [],
-    "collapse_expand_interval_seconds": 3
+    "collapse_expand_interval_seconds": 0,
+    "inter_in_app_interval_seconds": 15
   },
   "placements": {
     "emoji_native_language": {

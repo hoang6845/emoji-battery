@@ -19,6 +19,7 @@
 
     <LinearLayout
         android:id="@+id/pet_top_actions"
+        android:layout_marginTop="4dp"
         android:layout_width="match_parent"
         android:layout_height="44dp"
         android:visibility="gone"
@@ -83,7 +84,7 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:gravity="center"
-            android:text="@string/enable_pet"
+            android:text="@string/choose_your_pet"
             android:textColor="#30255F"
             android:textSize="20sp"
             android:textStyle="bold" />

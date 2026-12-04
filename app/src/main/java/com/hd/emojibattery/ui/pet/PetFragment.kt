@@ -23,6 +23,9 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
     private var categoryPickerOpen = false
     private var pendingPetId: String? = null
     private var autoPetHandled = false
+    // Reward and permission results may arrive after navigation or state saving.
+    private fun canHandlePetAction(): Boolean = isAdded && _binding != null &&
+        !parentFragmentManager.isStateSaved && activity?.let { !it.isFinishing && !it.isDestroyed } == true
     private fun petSlots(): List<String> {
         val stored = prefs.getString("pet_slot_ids", null)
         val values = if (stored != null) {
@@ -89,13 +92,15 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
         prefs.getBoolean("pet_slot_unlocked_$index", false) || petSlots().getOrNull(index)?.isNotBlank() == true
 
     private fun unlockSlot(index: Int, next: () -> Unit) {
+        if (!canHandlePetAction()) return
         (requireActivity() as com.hd.emojibattery.MainActivity).batteryAds.unlock(this, "pet_slot_$index") {
             prefs.edit().putBoolean("pet_slot_unlocked_$index", true).apply()
-            next()
+            if (canHandlePetAction()) next()
         }
     }
 
     private fun confirmPetSelection() {
+        if (!canHandlePetAction()) return
         val id = pendingPetId ?: return
         val pet = catalog().array("pets")?.let { items ->
             (0 until items.length()).mapNotNull { items.optJSONObject(it) }.firstOrNull { it.optString("id") == id }
@@ -439,13 +444,14 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
     }
 
     private fun applyPet(selectedIds: List<String>? = null, onApplied: () -> Unit = { bindFeature() }) {
+        if (!canHandlePetAction()) return
         val slotsToApply = selectedIds ?: petSlots()
         val lockedIndex = slotsToApply.indices.firstOrNull { index ->
             slotsToApply[index].isNotBlank() && !slotUnlocked(index)
         } ?: -1
         if (lockedIndex >= 0) {
             unlockSlot(lockedIndex) {
-                if (isAdded && _binding != null) applyPet(selectedIds, onApplied)
+                if (canHandlePetAction()) applyPet(selectedIds, onApplied)
             }
             return
         }
@@ -497,7 +503,7 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
             host.runOnUiThread {
                 val wasCancelled = cancelled.get()
                 dialog.dismiss()
-                if (wasCancelled || !isAdded || _binding == null) return@runOnUiThread
+                if (wasCancelled || !canHandlePetAction()) return@runOnUiThread
                 if (!success) { toast("Download failed. Check your connection and try Apply again."); return@runOnUiThread }
                 val previous = prefs.getString("applied_pets", "[]")
                 val previousIds = prefs.getStringSet("selected_pets", emptySet())?.toSet()
@@ -518,11 +524,11 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
     }
 
     private fun requirePetPermissions(onGranted: () -> Unit) {
-        if (!isAdded || _binding == null) return
+        if (!canHandlePetAction()) return
         val activity = requireActivity() as com.hd.emojibattery.MainActivity
         val readyToApply = activity.hasOverlayPermissions()
         activity.requestOverlayEnable {
-            if (isAdded && _binding != null) {
+            if (canHandlePetAction()) {
                 if (readyToApply) onGranted() else bindFeature()
             }
         }
@@ -530,7 +536,7 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
 
     private fun openOverlaySettings() {
         (requireActivity() as com.hd.emojibattery.MainActivity).requestOverlayEnable {
-            if (isAdded && _binding != null) bindFeature()
+            if (canHandlePetAction()) bindFeature()
         }
     }
 

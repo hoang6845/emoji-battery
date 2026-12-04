@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.appcompat.widget.SwitchCompat
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/status_picker_enable"
+    android:layout_width="match_parent"
+    android:layout_height="56dp"
+    android:layout_marginBottom="12dp"
+    android:text="Enable Emoji Battery"
+    android:textColor="#27205F"
+    android:textSize="16sp"
+    android:paddingLeft="19dp"
+    android:paddingRight="19dp"
+    android:fontFamily="@font/nunito_medium"
+    android:background="@drawable/bg_status_picker_enable"
+    android:thumb="@drawable/toggle_thumb"
+    app:track="@drawable/toggle_track"
+    app:thumbTint="@null"
+    app:trackTint="@null"
+    app:switchMinWidth="58dp"
+    android:drawablePadding="12dp" />

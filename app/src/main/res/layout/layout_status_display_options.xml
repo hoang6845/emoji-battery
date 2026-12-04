@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:tag="display_options"
+    android:id="@+id/status_display_options">
+    <LinearLayout
+        android:tag="collapse_header"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:gravity="center_vertical">
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:text="Display Options"
+            android:textSize="16sp"
+            android:textColor="#27205F"
+            android:fontFamily="@font/nunito_medium"
+            android:gravity="center_vertical"
+            android:tag="collapse_title"
+            android:layout_weight="1" />
+        <ImageView
+            android:scaleType="fitCenter"
+            android:tag="collapse_arrow"
+            android:layout_width="19dp"
+            android:layout_height="11dp"
+            android:src="@drawable/ic_section_chevron" />
+    </LinearLayout>
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:id="@+id/status_display_rows"
+        android:padding="12dp"
+        android:background="@drawable/bg_status_outline">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <ImageView
+                android:scaleType="fitCenter"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:src="@drawable/figma_emotion" />
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:text="Emotion"
+                android:textSize="16sp"
+                android:textColor="#27205F"
+                android:fontFamily="@font/nunito_medium"
+                android:gravity="center_vertical"
+                android:layout_weight="1"
+                android:layout_marginStart="9dp" />
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/status_display_emotion_enabled"
+                android:layout_width="60dp"
+                android:layout_height="48dp"
+                android:contentDescription="Enable emotion"
+                android:thumb="@drawable/toggle_thumb"
+                app:thumbTint="@null"
+                app:trackTint="@null"
+                app:switchMinWidth="58dp"
+                app:track="@drawable/toggle_track" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/status_display_emotion_selected"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginStart="40dp"
+            android:layout_marginTop="5dp"
+            android:layout_marginBottom="12dp"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_status_selected_value"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:text="Selected Emotion"
+                android:textSize="14sp"
+                android:textColor="#27205F"
+                android:fontFamily="@font/nunito_medium"
+                android:gravity="center_vertical"
+                android:layout_weight="1" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="37dp"
+                android:gravity="center"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:background="@drawable/bg_home_panel">
+                <ImageView
+                    android:scaleType="fitCenter"
+                    android:id="@+id/status_display_emotion_value"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/figma_emotion" />
+                <ImageView
+                    android:scaleType="fitCenter"
+                    android:layout_width="19dp"
+                    android:layout_height="11dp"
+                    android:layout_marginStart="8dp"
+                    android:src="@drawable/ic_section_chevron"
+                    android:rotation="180" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <ImageView
+                android:scaleType="fitCenter"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:src="@drawable/figma_animation" />
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:text="Animation"
+                android:textSize="16sp"
+                android:textColor="#27205F"
+                android:fontFamily="@font/nunito_medium"
+                android:gravity="center_vertical"
+                android:layout_weight="1"
+                android:layout_marginStart="9dp" />
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/status_display_animation_enabled"
+                android:layout_width="60dp"
+                android:layout_height="48dp"
+                android:contentDescription="Enable animation"
+                android:thumb="@drawable/toggle_thumb"
+                app:thumbTint="@null"
+                app:trackTint="@null"
+                app:switchMinWidth="58dp"
+                app:track="@drawable/toggle_track" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/status_display_animation_selected"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginStart="40dp"
+            android:layout_marginTop="5dp"
+            android:layout_marginBottom="12dp"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_status_selected_value"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:text="Selected Style"
+                android:textSize="14sp"
+                android:textColor="#27205F"
+                android:fontFamily="@font/nunito_medium"
+                android:gravity="center_vertical"
+                android:layout_weight="1" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="37dp"
+                android:gravity="center"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:background="@drawable/bg_home_panel">
+                <ImageView
+                    android:scaleType="fitCenter"
+                    android:id="@+id/status_display_animation_value"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:src="@drawable/figma_animation" />
+                <ImageView
+                    android:scaleType="fitCenter"
+                    android:layout_width="19dp"
+                    android:layout_height="11dp"
+                    android:layout_marginStart="8dp"
+                    android:src="@drawable/ic_section_chevron"
+                    android:rotation="180" />
+            </LinearLayout>
+        </LinearLayout>
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <ImageView
+                android:scaleType="fitCenter"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:src="@drawable/figma_date" />
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:text="Date"
+                android:textSize="16sp"
+                android:textColor="#27205F"
+                android:fontFamily="@font/nunito_medium"
+                android:gravity="center_vertical"
+                android:layout_weight="1"
+                android:layout_marginStart="9dp" />
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/status_display_date_enabled"
+                android:layout_width="60dp"
+                android:layout_height="48dp"
+                android:contentDescription="Enable date"
+                android:thumb="@drawable/toggle_thumb"
+                app:thumbTint="@null"
+                app:trackTint="@null"
+                app:switchMinWidth="58dp"
+                app:track="@drawable/toggle_track" />
+        </LinearLayout>
+        <LinearLayout
+            android:id="@+id/status_display_date_selected"
+            android:layout_width="match_parent"
+            android:layout_height="54dp"
+            android:layout_marginStart="40dp"
+            android:layout_marginTop="5dp"
+            android:layout_marginBottom="12dp"
+            android:gravity="center_vertical"
+            android:background="@drawable/bg_status_selected_value"
+            android:paddingLeft="8dp"
+            android:paddingRight="8dp">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:text="Selected Format"
+                android:textSize="14sp"
+                android:textColor="#27205F"
+                android:fontFamily="@font/nunito_medium"
+                android:gravity="center_vertical"
+                android:layout_weight="1" />
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="37dp"
+                android:gravity="center"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:background="@drawable/bg_home_panel">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text=""
+                    android:textSize="14sp"
+                    android:textColor="#27205F"
+                    android:fontFamily="@font/nunito_medium"
+                    android:gravity="center_vertical"
+                    android:id="@+id/status_display_date_value" />
+                <ImageView
+                    android:scaleType="fitCenter"
+                    android:layout_width="19dp"
+                    android:layout_height="11dp"
+                    android:layout_marginStart="8dp"
+                    android:src="@drawable/ic_section_chevron"
+                    android:rotation="180" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

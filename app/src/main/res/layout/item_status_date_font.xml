@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp"
+    android:layout_height="48dp"
+    android:text=""
+    android:textSize="14sp"
+    android:textColor="#27205F"
+    android:gravity="center"
+    android:layout_columnWeight="1"
+    android:layout_margin="4dp"
+    android:singleLine="true"
+    android:ellipsize="marquee"
+    android:marqueeRepeatLimit="marquee_forever"
+    android:paddingLeft="6dp"
+    android:paddingRight="6dp" />

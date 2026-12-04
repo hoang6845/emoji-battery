@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:id="@+id/status_appearance"
+    android:layout_marginTop="13dp">
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="35dp"
+        android:text="Appearance"
+        android:textSize="16sp"
+        android:textColor="#27205F"
+        android:fontFamily="@font/nunito_medium"
+        android:gravity="center_vertical" />
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="18dp"
+        android:background="@drawable/bg_home_panel">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:text="Height"
+                android:textSize="16sp"
+                android:textColor="#27205F"
+                android:fontFamily="@font/nunito_medium"
+                android:gravity="center_vertical"
+                android:layout_weight="1" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="45dp"
+                android:textSize="16sp"
+                android:textColor="#27205F"
+                android:fontFamily="@font/nunito_medium"
+                android:gravity="center_vertical"
+                android:id="@+id/status_height_value" />
+        </LinearLayout>
+        <SeekBar
+            android:id="@+id/status_height_control"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:max="80"
+            android:progress="45"
+            android:progressDrawable="@drawable/bg_slider_track"
+            android:thumb="@drawable/bg_slider_thumb"
+            android:progressTint="@null"
+            android:progressBackgroundTint="@null"
+            android:thumbTint="@null"
+            android:splitTrack="false"
+            android:padding="0dp" />
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="11dp"
+            android:background="#DEDBFA" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:text="Left Margin"
+                android:textSize="16sp"
+                android:textColor="#27205F"
+                android:fontFamily="@font/nunito_medium"
+                android:gravity="center_vertical"
+                android:layout_weight="1" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="12dp"
+                android:textSize="16sp"
+                android:textColor="#27205F"
+                android:fontFamily="@font/nunito_medium"
+                android:gravity="center_vertical"
+                android:id="@+id/status_margin_left_value" />
+        </LinearLayout>
+        <SeekBar
+            android:id="@+id/status_margin_left_control"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:max="65"
+            android:progress="12"
+            android:progressDrawable="@drawable/bg_slider_track"
+            android:thumb="@drawable/bg_slider_thumb"
+            android:progressTint="@null"
+            android:progressBackgroundTint="@null"
+            android:thumbTint="@null"
+            android:splitTrack="false"
+            android:padding="0dp" />
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginBottom="11dp"
+            android:background="#DEDBFA" />
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="34dp"
+                android:text="Right Margin"
+                android:textSize="16sp"
+                android:textColor="#27205F"
+                android:fontFamily="@font/nunito_medium"
+                android:gravity="center_vertical"
+                android:layout_weight="1" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="12dp"
+                android:textSize="16sp"
+                android:textColor="#27205F"
+                android:fontFamily="@font/nunito_medium"
+                android:gravity="center_vertical"
+                android:id="@+id/status_margin_right_value" />
+        </LinearLayout>
+        <SeekBar
+            android:id="@+id/status_margin_right_control"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:max="65"
+            android:progress="12"
+            android:progressDrawable="@drawable/bg_slider_track"
+            android:thumb="@drawable/bg_slider_thumb"
+            android:progressTint="@null"
+            android:progressBackgroundTint="@null"
+            android:thumbTint="@null"
+            android:splitTrack="false"
+            android:padding="0dp" />
+    </LinearLayout>
+</LinearLayout>

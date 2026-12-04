@@ -21,10 +21,11 @@ class StatusBarAccessibilityOverlay(private val service: AccessibilityService) {
         }
     }
 
-    fun refresh() {
+    fun refresh(troll: TrollBatteryConfig? = null) {
         close()
         val prefs = AppliedContent.prefs(service)
-        if (!prefs.getBoolean("status_overlay_enabled", false)) return
+        if (!prefs.getBoolean("status_overlay_enabled", false) && troll == null) return
+        if (troll != null && !prefs.getBoolean("troll_shared_status", false)) troll.syncStatusArtwork(prefs)
         val density = service.resources.displayMetrics.density
         val systemHeight = if (Build.VERSION.SDK_INT >= 30) {
             windows.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
@@ -35,6 +36,7 @@ class StatusBarAccessibilityOverlay(private val service: AccessibilityService) {
         val height = (prefs.getInt("status_height", 45).coerceIn(24, 100) * density).toInt().coerceAtLeast(systemHeight)
         val touch = prefs.getBoolean("gesture_enabled", false)
         val content = StatusRenderer(service, interactive = touch, useLiveNetwork = true)
+        if (troll != null) content.setTrollBattery(troll)
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT, height,
             WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,

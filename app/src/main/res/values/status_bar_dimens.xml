@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Alternate screen modes sharing layout_feature_status_bar.xml. -->
+    <dimen name="status_date_preview_height">118dp</dimen>
+    <dimen name="status_picker_title_size">22sp</dimen>
+    <dimen name="status_picker_padding_left">16dp</dimen>
+    <dimen name="status_picker_padding_top">10dp</dimen>
+    <dimen name="status_picker_padding_right">15dp</dimen>
+    <dimen name="status_picker_padding_bottom">14dp</dimen>
+</resources>

@@ -1,18 +1,12 @@
-<?xml version='1.0' encoding='utf-8'?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical">
-
-    <androidx.appcompat.widget.SwitchCompat
-        android:id="@+id/status_enable"
-        android:layout_width="match_parent"
-        android:layout_height="52dp"
-        android:layout_marginBottom="12dp"
-        android:text="Enable Emoji Battery"
-        android:textColor="#27205F"
-        android:textSize="14sp" />
-
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:paddingLeft="18dp"
+    android:paddingTop="8dp"
+    android:paddingRight="18dp">
     <LinearLayout
         android:id="@+id/status_live_card"
         android:layout_width="match_parent"
@@ -21,14 +15,16 @@
         android:background="@drawable/bg_home_panel"
         android:orientation="vertical"
         android:padding="14dp">
-
         <TextView
             android:layout_width="match_parent"
             android:layout_height="28dp"
             android:text="LIVE PREVIEW"
             android:textColor="#9E9E9E"
             android:textSize="14sp" />
-
+        <FrameLayout
+            android:id="@+id/status_preview_host"
+            android:layout_width="match_parent"
+            android:layout_height="48dp" />
         <TextView
             android:id="@+id/status_preview_value"
             android:layout_width="match_parent"
@@ -39,522 +35,705 @@
             android:paddingHorizontal="10dp"
             android:text="10:29 PM"
             android:textColor="#000000"
-            android:textSize="16sp" />
-
+            android:textSize="16sp"
+            android:visibility="gone" />
         <TextView
             android:id="@+id/status_preview_emoji"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:visibility="gone" />
-
     </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/status_activation_card"
+    <ScrollView
+        android:id="@+id/status_controls_scroll"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="22dp"
-        android:background="@drawable/bg_home_panel"
-        android:orientation="vertical"
-        android:padding="14dp">
-
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:fillViewport="true"
+        android:clipToPadding="false"
+        android:paddingBottom="28dp">
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:minHeight="58dp">
-
+            android:orientation="vertical"
+            android:id="@+id/status_controls">
+            <include layout="@layout/layout_status_enable" />
+            <include layout="@layout/layout_status_picker_enable" />
             <LinearLayout
-                android:layout_width="0dp"
+                android:id="@+id/status_activation_card"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
+                android:layout_marginBottom="22dp"
+                android:background="@drawable/bg_home_panel"
+                android:orientation="vertical"
+                android:padding="14dp">
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:text="Emoji Battery Icon Display"
+                    android:gravity="center_vertical"
+                    android:minHeight="58dp">
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:orientation="vertical">
+                        <TextView
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:text="Emoji Battery Icon Display"
+                            android:textColor="#27205F"
+                            android:textSize="16sp" />
+                        <TextView
+                            android:id="@+id/status_enable_label"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp"
+                            android:text="Custom icon for battery status"
+                            android:textColor="#8E85B5"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/status_start"
+                        android:layout_width="93dp"
+                        android:layout_height="45dp"
+                        android:background="@drawable/bg_primary_button"
+                        android:gravity="center"
+                        android:text="Start"
+                        android:textColor="#FFFFFF"
+                        android:textSize="14sp" />
+                    <androidx.appcompat.widget.SwitchCompat
+                        android:id="@+id/status_enabled"
+                        android:layout_width="60dp"
+                        android:layout_height="48dp"
+                        android:thumb="@drawable/toggle_thumb"
+                        android:track="@drawable/toggle_track"
+                        android:visibility="gone" />
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout
+                android:id="@+id/status_editor_sections"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/status_theme_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="14dp"
+                    android:text="Status Bar Themes"
                     android:textColor="#27205F"
                     android:textSize="16sp" />
-
-                <TextView
-                    android:id="@+id/status_enable_label"
+                <LinearLayout
+                    android:id="@+id/status_theme_panel"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="Custom icon for battery status"
-                    android:textColor="#8E85B5"
-                    android:textSize="12sp" />
+                    android:layout_marginBottom="12dp"
+                    android:background="@drawable/bg_home_panel"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:background="@drawable/bg_plan"
+                        android:padding="2dp">
+                        <TextView
+                            android:id="@+id/status_tab_0"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="Background"
+                            android:textColor="#27205F"
+                            android:textSize="14sp" />
+                        <TextView
+                            android:id="@+id/status_tab_1"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="Icon"
+                            android:textColor="#27205F"
+                            android:textSize="14sp" />
+                        <TextView
+                            android:id="@+id/status_tab_2"
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:layout_weight="1"
+                            android:gravity="center"
+                            android:text="Time"
+                            android:textColor="#27205F"
+                            android:textSize="14sp" />
+                    </LinearLayout>
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="44dp"
+                        android:gravity="center_vertical"
+                        android:paddingStart="18dp"
+                        android:text="Color"
+                        android:textColor="#27205F" />
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:scrollbars="none">
+                        <LinearLayout
+                            android:id="@+id/status_colors"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:gravity="center_vertical" />
+                    </HorizontalScrollView>
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="18dp"
+                        android:background="#DEDBFA" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:gravity="center_vertical">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Background"
+                            android:textColor="#27205F" />
+                        <TextView
+                            android:id="@+id/status_theme_more"
+                            android:layout_width="132dp"
+                            android:layout_height="44dp"
+                            android:background="@drawable/bg_plan"
+                            android:gravity="center"
+                            android:text="View more"
+                            android:textColor="#27205F"
+                            android:drawablePadding="9dp"
+                            android:drawableEnd="@drawable/status_more_arrow" />
+                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/status_upload_photo"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginTop="3dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@drawable/bg_status_selected"
+                        android:gravity="center"
+                        android:text="Upload Photo"
+                        android:textColor="#27205F" />
+                    <TextView
+                        android:id="@+id/status_custom_photo"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:layout_marginBottom="12dp"
+                        android:background="@drawable/bg_status_outline"
+                        android:gravity="center"
+                        android:text="Use uploaded photo"
+                        android:textColor="#27205F"
+                        android:visibility="gone" />
+                    <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
+                        android:id="@+id/status_background_grid"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:nestedScrollingEnabled="true" />
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:background="@drawable/bg_home_panel"
+                    android:paddingHorizontal="19dp"
+                    android:paddingTop="14dp"
+                    android:paddingBottom="10dp"
+                    android:layout_marginBottom="21dp">
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="15dp"
+                        android:orientation="vertical"
+                        android:padding="0dp">
+                        <LinearLayout
+                            android:tag="collapse_header"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:gravity="center_vertical">
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:text="Emoji Icon"
+                                android:textSize="16sp"
+                                android:textColor="#27205F"
+                                android:fontFamily="@font/nunito_medium"
+                                android:gravity="center_vertical"
+                                android:tag="collapse_title"
+                                android:layout_weight="1" />
+                            <ImageView
+                                android:scaleType="fitCenter"
+                                android:tag="collapse_arrow"
+                                android:layout_width="19dp"
+                                android:layout_height="11dp"
+                                android:src="@drawable/ic_section_chevron" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:tag="status_catalog_content"
+                            android:padding="14dp"
+                            android:background="@drawable/bg_status_outline">
+                            <include layout="@layout/layout_status_editor_categories" />
+                            <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
+                                android:id="@+id/status_emotion_samples"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:nestedScrollingEnabled="true"
+                                android:layout_marginTop="25dp" />
+                            <TextView
+                                android:id="@+id/status_more_emotion"
+                                android:layout_width="match_parent"
+                                android:layout_height="55dp"
+                                android:background="@drawable/bg_status_selected"
+                                android:gravity="center_vertical"
+                                android:paddingHorizontal="12dp"
+                                android:text="View more"
+                                android:textColor="#27205F"
+                                android:textSize="13sp"
+                                android:drawablePadding="9dp"
+                                android:drawableEnd="@drawable/status_more_arrow"
+                                android:drawableStart="@drawable/status_more_grid"
+                                android:layout_marginTop="20dp" />
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="25dp"
+                                android:text="Emoji size"
+                                android:textColor="#27205F"
+                                android:textSize="16sp" />
+                            <SeekBar
+                                android:id="@+id/status_size_emotion"
+                                android:layout_width="match_parent"
+                                android:layout_height="40dp"
+                                android:max="100"
+                                android:progress="40"
+                                android:progressBackgroundTint="@null"
+                                android:progressDrawable="@drawable/bg_slider_track"
+                                android:progressTint="@null"
+                                android:splitTrack="false"
+                                android:thumb="@drawable/bg_slider_thumb"
+                                android:thumbTint="@null" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="#DEDBFA" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="15dp"
+                        android:orientation="vertical"
+                        android:padding="0dp">
+                        <LinearLayout
+                            android:tag="collapse_header"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:gravity="center_vertical">
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:text="Battery"
+                                android:textSize="16sp"
+                                android:textColor="#27205F"
+                                android:fontFamily="@font/nunito_medium"
+                                android:gravity="center_vertical"
+                                android:tag="collapse_title"
+                                android:layout_weight="1" />
+                            <ImageView
+                                android:scaleType="fitCenter"
+                                android:tag="collapse_arrow"
+                                android:layout_width="19dp"
+                                android:layout_height="11dp"
+                                android:src="@drawable/ic_section_chevron" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:tag="status_catalog_content"
+                            android:padding="14dp"
+                            android:background="@drawable/bg_status_outline">
+                            <include layout="@layout/layout_status_editor_categories" />
+                            <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
+                                android:id="@+id/status_battery_samples"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:nestedScrollingEnabled="true"
+                                android:layout_marginTop="25dp" />
+                            <TextView
+                                android:id="@+id/status_more_battery"
+                                android:layout_width="match_parent"
+                                android:layout_height="55dp"
+                                android:background="@drawable/bg_status_selected"
+                                android:gravity="center_vertical"
+                                android:paddingHorizontal="12dp"
+                                android:text="View more"
+                                android:textColor="#27205F"
+                                android:textSize="13sp"
+                                android:drawablePadding="9dp"
+                                android:drawableEnd="@drawable/status_more_arrow"
+                                android:drawableStart="@drawable/status_more_grid"
+                                android:layout_marginTop="20dp" />
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="25dp"
+                                android:text="Battery size"
+                                android:textColor="#27205F"
+                                android:textSize="16sp" />
+                            <SeekBar
+                                android:id="@+id/status_size_battery"
+                                android:layout_width="match_parent"
+                                android:layout_height="40dp"
+                                android:max="100"
+                                android:progress="35"
+                                android:progressBackgroundTint="@null"
+                                android:progressDrawable="@drawable/bg_slider_track"
+                                android:progressTint="@null"
+                                android:splitTrack="false"
+                                android:thumb="@drawable/bg_slider_thumb"
+                                android:thumbTint="@null" />
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="22dp"
+                                android:layout_marginTop="25dp"
+                                android:text="Percentage color"
+                                android:textSize="16sp"
+                                android:textColor="#27205F"
+                                android:fontFamily="@font/nunito_medium" />
+                            <HorizontalScrollView
+                                android:layout_width="match_parent"
+                                android:layout_height="48dp"
+                                android:layout_marginTop="14dp"
+                                android:scrollbars="none">
+                                <LinearLayout
+                                    android:id="@+id/status_battery_percentage_colors"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="match_parent"
+                                    android:gravity="center_vertical" />
+                            </HorizontalScrollView>
+                        </LinearLayout>
+                    </LinearLayout>
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:background="#DEDBFA" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="15dp"
+                        android:orientation="vertical"
+                        android:padding="0dp">
+                        <LinearLayout
+                            android:tag="collapse_header"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:gravity="center_vertical">
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:text="Sticker"
+                                android:textSize="16sp"
+                                android:textColor="#27205F"
+                                android:fontFamily="@font/nunito_medium"
+                                android:gravity="center_vertical"
+                                android:tag="collapse_title"
+                                android:layout_weight="1" />
+                            <ImageView
+                                android:scaleType="fitCenter"
+                                android:tag="collapse_arrow"
+                                android:layout_width="19dp"
+                                android:layout_height="11dp"
+                                android:src="@drawable/ic_section_chevron" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:tag="status_catalog_content"
+                            android:padding="14dp"
+                            android:background="@drawable/bg_status_outline">
+                            <include layout="@layout/layout_status_editor_categories" />
+                            <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
+                                android:id="@+id/status_animation_samples"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:nestedScrollingEnabled="true"
+                                android:layout_marginTop="25dp" />
+                            <TextView
+                                android:id="@+id/status_more_animation"
+                                android:layout_width="match_parent"
+                                android:layout_height="55dp"
+                                android:background="@drawable/bg_status_selected"
+                                android:gravity="center_vertical"
+                                android:paddingHorizontal="12dp"
+                                android:text="View more"
+                                android:textColor="#27205F"
+                                android:textSize="13sp"
+                                android:drawablePadding="9dp"
+                                android:drawableEnd="@drawable/status_more_arrow"
+                                android:drawableStart="@drawable/status_more_grid"
+                                android:layout_marginTop="20dp" />
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="12dp"
+                                android:text="Sticker"
+                                android:textColor="#27205F"
+                                android:textSize="13sp"
+                                android:visibility="gone"
+                                android:tag="unused_sticker_size" />
+                            <SeekBar
+                                android:id="@+id/status_size_animation"
+                                android:layout_width="match_parent"
+                                android:layout_height="40dp"
+                                android:max="100"
+                                android:progress="40"
+                                android:progressBackgroundTint="@null"
+                                android:progressDrawable="@drawable/bg_slider_track"
+                                android:progressTint="@null"
+                                android:splitTrack="false"
+                                android:thumb="@drawable/bg_slider_thumb"
+                                android:thumbTint="@null"
+                                android:visibility="gone"
+                                android:tag="unused_sticker_size" />
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="15dp"
+                        android:orientation="vertical"
+                        android:padding="0dp">
+                        <LinearLayout
+                            android:tag="collapse_header"
+                            android:layout_width="match_parent"
+                            android:layout_height="48dp"
+                            android:visibility="gone"
+                            android:gravity="center_vertical">
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:text="Icon Status Bar"
+                                android:textSize="16sp"
+                                android:textColor="#27205F"
+                                android:visibility="gone"
+                                android:fontFamily="@font/nunito_medium"
+                                android:gravity="center_vertical"
+                                android:tag="collapse_title"
+                                android:layout_weight="1" />
+                            <ImageView
+                                android:scaleType="fitCenter"
+                                android:tag="collapse_arrow"
+                                android:layout_width="19dp"
+                                android:visibility="gone"
+                                android:layout_height="11dp"
+                                android:src="@drawable/ic_section_chevron" />
+                        </LinearLayout>
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical"
+                            android:tag="status_catalog_content"
+                            android:padding="14dp"
+                            android:visibility="gone"
+                            android:background="@drawable/bg_status_outline">
+                            <include layout="@layout/layout_status_editor_categories" />
+                            <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
+                                android:id="@+id/status_emoji_samples"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:nestedScrollingEnabled="true"
+                                android:layout_marginTop="25dp" />
+                            <TextView
+                                android:id="@+id/status_more_emoji"
+                                android:layout_width="match_parent"
+                                android:layout_height="55dp"
+                                android:background="@drawable/bg_status_selected"
+                                android:gravity="center_vertical"
+                                android:paddingHorizontal="12dp"
+                                android:text="View more"
+                                android:textColor="#27205F"
+                                android:textSize="13sp"
+                                android:drawablePadding="9dp"
+                                android:drawableEnd="@drawable/status_more_arrow"
+                                android:drawableStart="@drawable/status_more_grid"
+                                android:layout_marginTop="20dp" />
+                            <TextView
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="25dp"
+                                android:text="Battery size"
+                                android:textColor="#27205F"
+                                android:textSize="16sp"
+                                android:visibility="gone" />
+                            <SeekBar
+                                android:id="@+id/status_size_emoji"
+                                android:layout_width="match_parent"
+                                android:layout_height="40dp"
+                                android:max="100"
+                                android:progress="40"
+                                android:progressBackgroundTint="@null"
+                                android:progressDrawable="@drawable/bg_slider_track"
+                                android:progressTint="@null"
+                                android:splitTrack="false"
+                                android:thumb="@drawable/bg_slider_thumb"
+                                android:thumbTint="@null"
+                                android:visibility="gone" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="15dp"
+                    android:orientation="vertical"
+                    android:padding="0dp">
+                    <LinearLayout
+                        android:tag="collapse_header"
+                        android:layout_width="match_parent"
+                        android:layout_height="48dp"
+                        android:gravity="center_vertical">
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="match_parent"
+                            android:text="Background"
+                            android:textSize="16sp"
+                            android:textColor="#27205F"
+                            android:fontFamily="@font/nunito_medium"
+                            android:gravity="center_vertical"
+                            android:tag="collapse_title"
+                            android:layout_weight="1" />
+                        <ImageView
+                            android:scaleType="fitCenter"
+                            android:tag="collapse_arrow"
+                            android:layout_width="19dp"
+                            android:layout_height="11dp"
+                            android:src="@drawable/ic_section_chevron" />
+                    </LinearLayout>
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:tag="status_catalog_content"
+                        android:padding="14dp"
+                        android:background="@drawable/bg_status_outline">
+                        <include layout="@layout/layout_status_editor_categories" />
+                        <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
+                            android:id="@+id/status_background_samples"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:nestedScrollingEnabled="true"
+                            android:layout_marginTop="25dp" />
+                        <TextView
+                            android:id="@+id/status_more_background"
+                            android:layout_width="match_parent"
+                            android:layout_height="55dp"
+                            android:background="@drawable/bg_status_selected"
+                            android:gravity="center_vertical"
+                            android:paddingHorizontal="12dp"
+                            android:text="View more"
+                            android:textColor="#27205F"
+                            android:textSize="13sp"
+                            android:drawablePadding="9dp"
+                            android:drawableEnd="@drawable/status_more_arrow"
+                            android:drawableStart="@drawable/status_more_grid"
+                            android:layout_marginTop="20dp" />
+                    </LinearLayout>
+                </LinearLayout>
             </LinearLayout>
-
             <TextView
-                android:id="@+id/status_start"
-                android:layout_width="93dp"
-                android:layout_height="45dp"
-                android:background="@drawable/bg_primary_button"
-                android:gravity="center"
-                android:text="Start"
-                android:textColor="#FFFFFF"
-                android:textSize="14sp" />
-
-            <androidx.appcompat.widget.SwitchCompat
-                android:id="@+id/status_enabled"
-                android:layout_width="60dp"
-                android:layout_height="48dp"
-                android:thumb="@drawable/toggle_thumb"
-                android:track="@drawable/toggle_track"
-                android:visibility="gone" />
-        </LinearLayout>
-    </LinearLayout>
-
-    <LinearLayout
-        android:id="@+id/status_editor_sections"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical">
-
-        <TextView
-            android:id="@+id/status_theme_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="14dp"
-            android:text="Status Bar Themes"
-            android:textColor="#27205F"
-            android:textSize="16sp" />
-
-        <LinearLayout
-            android:id="@+id/status_theme_panel"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/bg_home_panel"
-            android:orientation="vertical"
-            android:padding="14dp">
-
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:text="Icon Status Bar"
+                android:textSize="16sp"
+                android:textColor="#27205F"
+                android:layout_marginBottom="@dimen/_4sdp"
+                android:fontFamily="@font/nunito_medium"
+                android:gravity="center_vertical"
+                android:tag="collapse_title"
+            />
+            <include
+                android:id="@+id/status_icon_panel" layout="@layout/layout_status_icon_editor" />
+            <include layout="@layout/layout_status_appearance" />
             <LinearLayout
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_plan"
-                android:padding="2dp">
-
-                <TextView
-                    android:id="@+id/status_tab_0"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="Background"
-                    android:textColor="#27205F"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/status_tab_1"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="Battery %"
-                    android:textColor="#27205F"
-                    android:textSize="14sp" />
-
-                <TextView
-                    android:id="@+id/status_tab_2"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:gravity="center"
-                    android:text="Time"
-                    android:textColor="#27205F"
-                    android:textSize="14sp" />
-            </LinearLayout>
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:gravity="center_vertical"
-                android:paddingStart="18dp"
-                android:text="Color"
-                android:textColor="#27205F" />
-
-            <HorizontalScrollView
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:scrollbars="none">
-
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:id="@+id/status_date_section"
+                android:tag="date_section"
+                android:padding="18dp"
+                android:background="@drawable/bg_home_panel"
+                android:layout_marginTop="13dp">
                 <LinearLayout
-                    android:id="@+id/status_colors"
+                    android:tag="collapse_header"
                     android:layout_width="match_parent"
                     android:layout_height="48dp"
-                    android:gravity="center_vertical" />
-            </HorizontalScrollView>
-
-            <View
-                android:layout_width="match_parent"
-                android:layout_height="1dp"
-                android:layout_marginVertical="18dp"
-                android:background="#DEDBFA" />
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:gravity="center_vertical">
-
-                <TextView
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:text="Background"
-                    android:textColor="#27205F" />
-
-                <TextView
-                    android:id="@+id/status_theme_more"
-                    android:layout_width="132dp"
-                    android:layout_height="44dp"
-                    android:background="@drawable/bg_plan"
-                    android:gravity="center"
-                    android:text="View more"
-                    android:textColor="#27205F" />
+                    android:gravity="center_vertical">
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:text="Date and time"
+                        android:textSize="16sp"
+                        android:textColor="#27205F"
+                        android:fontFamily="@font/nunito_medium"
+                        android:gravity="center_vertical"
+                        android:tag="collapse_title"
+                        android:layout_weight="1" />
+                    <ImageView
+                        android:scaleType="fitCenter"
+                        android:tag="collapse_arrow"
+                        android:layout_width="19dp"
+                        android:layout_height="11dp"
+                        android:src="@drawable/ic_section_chevron" />
+                </LinearLayout>
+                <ViewStub
+                    android:id="@+id/status_date_stub"
+                    android:inflatedId="@+id/status_date_panel"
+                    android:layout="@layout/layout_status_inline_date_editor"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content" />
             </LinearLayout>
-
-            <TextView
-                android:id="@+id/status_upload_photo"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginBottom="12dp"
-                android:background="@drawable/bg_status_selected"
-                android:gravity="center"
-                android:text="Upload Photo"
-                android:textColor="#27205F" />
-
-            <TextView
-                android:id="@+id/status_custom_photo"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginBottom="12dp"
-                android:background="@drawable/bg_status_outline"
-                android:gravity="center"
-                android:text="Use uploaded photo"
-                android:textColor="#27205F"
-                android:visibility="gone" />
-
             <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
-                android:id="@+id/status_background_grid"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:nestedScrollingEnabled="true" />
-        </LinearLayout>
-
-        <TextView
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginVertical="14dp"
-            android:text="Elements"
-            android:textColor="#27205F"
-            android:textSize="16sp" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/bg_home_panel"
-            android:orientation="vertical"
-            android:padding="14dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Emoji Icon"
-                android:textColor="#27205F"
-                android:textSize="14sp" />
-
-            <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
-                android:id="@+id/status_emoji_categories"
+                android:id="@+id/status_categories"
                 android:layout_width="match_parent"
                 android:layout_height="46dp" />
-
-            <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
-                android:id="@+id/status_emoji_samples"
+            <TextView
+                android:id="@+id/status_picker_title"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:nestedScrollingEnabled="true" />
-
-            <TextView
-                android:id="@+id/status_more_emoji"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_catalog_card"
-                android:gravity="center_vertical"
-                android:paddingHorizontal="12dp"
-                android:text="▦  View more                          »"
-                android:textColor="#27205F"
-                android:textSize="13sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="Emoji Icon"
-                android:textColor="#27205F"
-                android:textSize="13sp" />
-
-            <SeekBar
-                android:id="@+id/status_size_emoji"
-                android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:max="100"
-                android:progress="40"
-                android:progressBackgroundTint="@null"
-                android:progressDrawable="@drawable/bg_slider_track"
-                android:progressTint="@null"
-                android:splitTrack="false"
-                android:thumb="@drawable/bg_slider_thumb"
-                android:thumbTint="@null" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/bg_home_panel"
-            android:orientation="vertical"
-            android:padding="14dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Battery"
+                android:text="Emoji"
                 android:textColor="#27205F"
                 android:textSize="14sp" />
-
+            <include layout="@layout/layout_status_picker_size" />
+            <include layout="@layout/layout_status_picker_categories" />
             <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
-                android:id="@+id/status_battery_samples"
+                android:id="@+id/status_grid"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:nestedScrollingEnabled="true" />
-
             <TextView
-                android:id="@+id/status_more_battery"
+                android:id="@+id/status_icons"
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_catalog_card"
+                android:layout_height="48dp"
                 android:gravity="center_vertical"
-                android:paddingHorizontal="12dp"
-                android:text="▦  View more                          »"
-                android:textColor="#27205F"
-                android:textSize="13sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="Battery"
-                android:textColor="#27205F"
-                android:textSize="13sp" />
-
-            <SeekBar
-                android:id="@+id/status_size_battery"
-                android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:max="100"
-                android:progress="35"
-                android:progressBackgroundTint="@null"
-                android:progressDrawable="@drawable/bg_slider_track"
-                android:progressTint="@null"
-                android:splitTrack="false"
-                android:thumb="@drawable/bg_slider_thumb"
-                android:thumbTint="@null" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/bg_home_panel"
-            android:orientation="vertical"
-            android:padding="14dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Emoji Icon"
+                android:text="Icons"
                 android:textColor="#27205F"
                 android:textSize="14sp" />
-
-            <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
-                android:id="@+id/status_emotion_samples"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:nestedScrollingEnabled="true" />
-
             <TextView
-                android:id="@+id/status_more_emotion"
+                android:id="@+id/status_date"
                 android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_catalog_card"
-                android:gravity="center_vertical"
-                android:paddingHorizontal="12dp"
-                android:text="▦  View more                          »"
-                android:textColor="#27205F"
-                android:textSize="13sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="Emoji Icon"
-                android:textColor="#27205F"
-                android:textSize="13sp" />
-
-            <SeekBar
-                android:id="@+id/status_size_emotion"
-                android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:max="100"
-                android:progress="40"
-                android:progressBackgroundTint="@null"
-                android:progressDrawable="@drawable/bg_slider_track"
-                android:progressTint="@null"
-                android:splitTrack="false"
-                android:thumb="@drawable/bg_slider_thumb"
-                android:thumbTint="@null" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/bg_home_panel"
-            android:orientation="vertical"
-            android:padding="14dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Sticker"
+                android:layout_height="48dp"
+                android:text="Date and time"
                 android:textColor="#27205F"
                 android:textSize="14sp" />
-
-            <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
-                android:id="@+id/status_animation_samples"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:nestedScrollingEnabled="true" />
-
             <TextView
-                android:id="@+id/status_more_animation"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_catalog_card"
-                android:gravity="center_vertical"
-                android:paddingHorizontal="12dp"
-                android:text="▦  View more                          »"
-                android:textColor="#27205F"
-                android:textSize="13sp" />
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:text="Sticker"
-                android:textColor="#27205F"
-                android:textSize="13sp" />
-
-            <SeekBar
-                android:id="@+id/status_size_animation"
-                android:layout_width="match_parent"
-                android:layout_height="40dp"
-                android:max="100"
-                android:progress="40"
-                android:progressBackgroundTint="@null"
-                android:progressDrawable="@drawable/bg_slider_track"
-                android:progressTint="@null"
-                android:splitTrack="false"
-                android:thumb="@drawable/bg_slider_thumb"
-                android:thumbTint="@null" />
+                android:id="@+id/status_apply" style="@style/FeaturePrimary"
+                android:text="Apply" />
         </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/bg_home_panel"
-            android:orientation="vertical"
-            android:padding="14dp">
-
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:text="Background"
-                android:textColor="#27205F"
-                android:textSize="14sp" />
-
-            <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
-                android:id="@+id/status_background_samples"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:nestedScrollingEnabled="true" />
-
-            <TextView
-                android:id="@+id/status_more_background"
-                android:layout_width="match_parent"
-                android:layout_height="44dp"
-                android:background="@drawable/bg_catalog_card"
-                android:gravity="center_vertical"
-                android:paddingHorizontal="12dp"
-                android:text="▦  View more                          »"
-                android:textColor="#27205F"
-                android:textSize="13sp" />
-
-
-        </LinearLayout>
-    </LinearLayout>
-
-    <include
-        android:id="@+id/status_date_panel"
-        layout="@layout/layout_status_date_editor" />
-
-    <include
-        android:id="@+id/status_icon_panel"
-        layout="@layout/layout_status_icon_editor" />
-
-    <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
-        android:id="@+id/status_categories"
-        android:layout_width="match_parent"
-        android:layout_height="46dp" />
-
-    <TextView
-        android:id="@+id/status_picker_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="Emoji"
-        android:textColor="#27205F"
-        android:textSize="14sp" />
-
-    <com.hd.emojibattery.ui.common.BoundedCatalogRecyclerView
-        android:id="@+id/status_grid"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:nestedScrollingEnabled="true" />
-
-    <TextView
-        android:id="@+id/status_icons"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:gravity="center_vertical"
-        android:text="Icons"
-        android:textColor="#27205F"
-        android:textSize="14sp" />
-
-    <TextView
-        android:id="@+id/status_date"
-        android:layout_width="match_parent"
-        android:layout_height="48dp"
-        android:text="Date and time"
-        android:textColor="#27205F"
-        android:textSize="14sp" />
-
-    <TextView
-        android:id="@+id/status_apply"
-        style="@style/FeaturePrimary"
-        android:text="Apply" />
+    </ScrollView>
 </LinearLayout>

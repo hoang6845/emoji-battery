@@ -226,7 +226,8 @@ abstract class BaseFeatureFragment<VM : BaseViewModel> :
         val fullBleedPreview = screen == ScreenIds.CHARGE_PREVIEW || screen == ScreenIds.BATTERY_PREVIEW
         binding.root.findViewById<View>(R.id.charging_content_host).isVisible =
             ScreenRouter.isCharging(screen) && !fullBleedPreview
-        binding.featureScroll.isVisible = !fullBleedPreview && !ScreenRouter.isCharging(screen)
+        binding.root.findViewById<View>(R.id.status_content_host).isVisible = ScreenRouter.isStatus(screen)
+        binding.featureScroll.isVisible = !fullBleedPreview && !ScreenRouter.isCharging(screen) && !ScreenRouter.isStatus(screen)
         binding.root.findViewById<View>(R.id.charging_full_screen).isVisible = screen == ScreenIds.CHARGE_PREVIEW
         binding.root.findViewById<View>(R.id.battery_preview_screen).isVisible = screen == ScreenIds.BATTERY_PREVIEW
         binding.root.findViewById<View>(R.id.pet_permission_overlay).isVisible = screen == ScreenIds.PET_STATE_2
@@ -281,9 +282,47 @@ abstract class BaseFeatureFragment<VM : BaseViewModel> :
             source.isVisible = false
             binding.featureFooterAction.text = source.text
             binding.featureFooterAction.setOnClickListener { source.performClick() }
-            binding.featureScroll.setPadding(0, 0, 0, ((if (chargingFooter) 144 else 80) * resources.displayMetrics.density).toInt())
-            binding.featureFooter.addOnLayoutChangeListener { footer, _, _, _, _, _, _, _, _ ->
-                if (_binding != null) binding.featureScroll.setPadding(0, 0, 0, footer.height)
+            if (com.hd.emojibattery.ads.BatteryAdPlacements.isCollapsible(screen) &&
+                screen !in setOf(ScreenIds.ADD_STICKER, ScreenIds.ADD_STICKER_STATE_2, ScreenIds.STICKER_EDIT, ScreenIds.STICKER_DETAIL)) {
+                // Keep Apply in the page: the ad overlays it, and scrolling can reveal it.
+                val statusScroll = binding.root.findViewById<android.widget.ScrollView>(R.id.status_controls_scroll)
+                val scroll: View = statusScroll ?: binding.featureScroll
+                val content = if (statusScroll != null) statusScroll.getChildAt(0) as android.view.ViewGroup
+                    else binding.featureContent
+                val footer = binding.featureFooter
+                (footer.parent as? android.view.ViewGroup)?.removeView(footer)
+                content.addView(View(requireContext()), android.widget.LinearLayout.LayoutParams(-1, 0, 1f))
+                content.addView(footer, android.widget.LinearLayout.LayoutParams(-1, -2))
+                if (statusScroll != null) {
+                    val horizontal = (8 * resources.displayMetrics.density).toInt()
+                    footer.setPadding(horizontal, footer.paddingTop, horizontal, footer.paddingBottom)
+                }
+                val adHost = requireActivity().findViewById<View>(R.id.battery_ad_host)
+                val adDock = requireActivity().findViewById<View>(R.id.battery_bottom_dock)
+                val bottomSpace = (28 * resources.displayMetrics.density).toInt()
+                fun updateScrollSpace() {
+                    if (_binding != null) {
+                        // Short pages start with Apply at the bottom, behind the ad.
+                        if (content.minimumHeight != scroll.height) content.minimumHeight = scroll.height
+                        scroll.setPadding(scroll.paddingLeft, scroll.paddingTop,
+                            scroll.paddingRight, bottomSpace + if (adHost.isVisible) adHost.height else 0)
+                    }
+                }
+                val listener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> updateScrollSpace() }
+                adDock.addOnLayoutChangeListener(listener)
+                scroll.addOnLayoutChangeListener(listener)
+                scroll.post { updateScrollSpace() }
+                viewLifecycleOwner.lifecycle.addObserver(object : androidx.lifecycle.DefaultLifecycleObserver {
+                    override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
+                        adDock.removeOnLayoutChangeListener(listener)
+                        scroll.removeOnLayoutChangeListener(listener)
+                    }
+                })
+            } else {
+                binding.featureScroll.setPadding(0, 0, 0, ((if (chargingFooter) 144 else 80) * resources.displayMetrics.density).toInt())
+                binding.featureFooter.addOnLayoutChangeListener { footer, _, _, _, _, _, _, _, _ ->
+                    if (_binding != null) binding.featureScroll.setPadding(0, 0, 0, footer.height)
+                }
             }
         }
         // Bounded catalogs cooperate with the page when a gesture reaches either edge.
@@ -356,8 +395,10 @@ abstract class BaseFeatureFragment<VM : BaseViewModel> :
     protected fun <T : View> view(id: Int): T = binding.root.findViewById(id)
 
     private fun titleFor(id: String): String = when {
+        id == ScreenIds.FEEDBACK_SENT -> getString(R.string.settings_feedback)
+        id == ScreenIds.SETTINGS -> getString(R.string.settings_settings)
         id == ScreenIds.PET || id == ScreenIds.PET_STATE_2 || id == ScreenIds.PET_STATE_3 -> "Pet on Screen"
-        id == ScreenIds.PET_MORE || id == ScreenIds.PET_MORE_SELECTED -> getString(R.string.enable_pet)
+        id == ScreenIds.PET_MORE || id == ScreenIds.PET_MORE_SELECTED -> getString(R.string.choose_your_pet)
         id == ScreenIds.CUSTOMIZE -> "Customize"
         id == ScreenIds.GESTURE || id == ScreenIds.GESTURE_STATE_2 -> "Gesture"
         id == ScreenIds.GESTURE_ACTION || id == ScreenIds.GESTURE_ACTION_STATE_2 -> "Select action"
@@ -377,10 +418,10 @@ abstract class BaseFeatureFragment<VM : BaseViewModel> :
         ScreenRouter.isStatus(id) -> "Custom Status Bar"
         id == ScreenIds.SEARCH -> "Search"
         id == ScreenIds.FAVORITES || id == ScreenIds.FAVORITES_STATE_2 || id == ScreenIds.FAVORITES_DELETE -> "My library"
-        id == ScreenIds.RESTRICTED_APPS -> "Restricted Apps"
-        id == ScreenIds.FEEDBACK -> "Feedback"
-        id == ScreenIds.HOW_TO_USE -> "How to use"
-        id == ScreenIds.LANGUAGE -> "Language"
+        id == ScreenIds.RESTRICTED_APPS -> getString(R.string.settings_restricted_apps)
+        id == ScreenIds.FEEDBACK -> getString(R.string.settings_feedback)
+        id == ScreenIds.HOW_TO_USE -> getString(R.string.settings_how_to_use)
+        id == ScreenIds.LANGUAGE -> getString(R.string.settings_language)
         id == ScreenIds.STICKER_MORE || id == ScreenIds.STICKER_EXIT || id == ScreenIds.ADD_STICKER || id == ScreenIds.ADD_STICKER_STATE_2 || id == ScreenIds.STICKER_EDIT -> "Emoji Sticker"
         id == ScreenIds.PET_APPLYING -> "Applying"
         id == ScreenIds.PET_RATING -> "Rate this pet"

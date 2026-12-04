@@ -88,7 +88,25 @@ object SourceRemoteData {
             val fallback = valid(cache.getString(cacheKey, null)) ?: valid(runCatching {
                 context.assets.open("source_data/$key.json").bufferedReader().use { it.readText() }
             }.getOrNull())
-            (remote ?: fallback)?.let { sources[key] = it }
+            (remote ?: fallback)?.let { items ->
+                if (key == "data_battery_troll") {
+                    // Older activated config/cache can lack the layer flag. Fill only known
+                    // IDs from the bundled catalog; explicit remote values always win.
+                    val bundled = valid(runCatching {
+                        context.assets.open("source_data/$key.json").bufferedReader().use { it.readText() }
+                    }.getOrNull())
+                    val flags = (0 until (bundled?.length() ?: 0)).mapNotNull { index ->
+                        bundled?.optJSONObject(index)?.let { it.optString("id") to it.getBoolean("isBattery") }
+                    }.toMap()
+                    for (index in 0 until items.length()) {
+                        val item = items.optJSONObject(index) ?: continue
+                        if (!item.has("isBattery") && !item.has("isBatery")) {
+                            flags[item.optString("id")]?.let { item.put("isBattery", it) }
+                        }
+                    }
+                }
+                sources[key] = items
+            }
         }
         return SourceCatalog.merge(base, sources)
     }

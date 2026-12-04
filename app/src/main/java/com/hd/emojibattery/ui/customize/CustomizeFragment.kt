@@ -18,6 +18,10 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
 
     private fun updateNotchPreview() {
         if (!isResumed || screen !in setOf(ScreenIds.NOTCH, ScreenIds.NOTCH_EXIT)) return
+        if (!prefs.getBoolean("notch_enabled", false)) {
+            com.hd.emojibattery.DecorationService.clearNotchPreview(notchPreviewOwner)
+            return
+        }
         val config = android.os.Bundle(notchDraft).apply { putInt("notch_style", selectedNotchStyle) }
         com.hd.emojibattery.DecorationService.previewNotch(
             notchPreviewOwner, requireActivity() as com.hd.emojibattery.MainActivity, config)
@@ -39,6 +43,31 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
         else -> false
     }
     private lateinit var trollDraft: com.hd.emojibattery.runtime.TrollBatteryConfig
+    private var trollPreviewEnabled = true
+    fun isTrollEnabled(): Boolean = trollPreviewEnabled
+
+    fun setTrollEnabled(enabled: Boolean) {
+        val activity = requireActivity() as com.hd.emojibattery.MainActivity
+        val change = {
+            if (isAdded && _binding != null) {
+                trollPreviewEnabled = enabled
+                prefs.edit().putBoolean("battery_troll_enabled", enabled &&
+                    prefs.getString("applied_troll", "").orEmpty().isNotBlank())
+                    .putBoolean("status_overlay_enabled", enabled).apply()
+                if (!enabled) {
+                    activity.stopService(android.content.Intent(activity, com.hd.emojibattery.AppliedTrollService::class.java))
+                    activity.stopService(android.content.Intent(activity, com.hd.emojibattery.AppliedStatusService::class.java))
+                } else if (prefs.getBoolean("battery_troll_enabled", false)) {
+                    com.hd.emojibattery.runtime.FeatureApply.start(activity, com.hd.emojibattery.AppliedTrollService::class.java)
+                }
+                updateTrollPreview()
+                activity.updateEnableControls()
+            }
+        }
+        if (enabled) activity.requestEmojiEnable(enableBattery = false, onAccepted = { change() })
+        else change()
+    }
+
     private var trollAppliedThisSession = false
     private var trollStyleCategory = ""
     private var trollBackCallback: androidx.activity.OnBackPressedCallback? = null
@@ -62,7 +91,8 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
         notchDraft = savedInstanceState?.getBundle("notch_draft_sizes") ?: android.os.Bundle()
         trollDraft = (savedInstanceState?.getSerializable("troll_draft") as? com.hd.emojibattery.runtime.TrollBatteryConfig)
             ?: com.hd.emojibattery.runtime.TrollBatteryConfig.read(prefs).let { config ->
-                config.copy(artwork = arguments?.getString("troll_artwork") ?: config.artwork,
+                config.copy(batteryArtwork = if (arguments?.containsKey("troll_artwork") == true) "" else config.batteryArtwork,
+                    artwork = arguments?.getString("troll_artwork") ?: config.artwork,
                     random = if (screen == ScreenIds.TROLL_SETUP_2) true else config.random)
             }
         trollStyleCategory = savedInstanceState?.getString("troll_style_category") ?: run {
@@ -74,6 +104,7 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
                 }.orEmpty()
             }
         }
+        trollPreviewEnabled = savedInstanceState?.getBoolean("troll_preview_enabled") ?: true
         trollPermissionPrompted = savedInstanceState?.getBoolean("troll_permission_prompted") ?: false
         trollAppliedThisSession = savedInstanceState?.getBoolean("troll_applied_this_session") ?: false
     }
@@ -84,6 +115,7 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
         outState.putBundle("notch_draft_sizes", notchDraft)
         outState.putSerializable("troll_draft", trollDraft)
         outState.putString("troll_style_category", trollStyleCategory)
+        outState.putBoolean("troll_preview_enabled", trollPreviewEnabled)
         outState.putBoolean("troll_permission_prompted", trollPermissionPrompted)
         outState.putBoolean("troll_applied_this_session", trollAppliedThisSession)
     }
@@ -95,14 +127,20 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
             override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
                 val level = intent?.getIntExtra(android.os.BatteryManager.EXTRA_LEVEL, -1) ?: -1
                 val scale = intent?.getIntExtra(android.os.BatteryManager.EXTRA_SCALE, -1) ?: -1
-                realBatteryPercentage = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100) else null
+                val capacity = requireContext().getSystemService(android.os.BatteryManager::class.java)
+                    .getIntProperty(android.os.BatteryManager.BATTERY_PROPERTY_CAPACITY)
+                realBatteryPercentage = if (level >= 0 && scale > 0) (level * 100 / scale).coerceIn(0, 100)
+                    else capacity.takeIf { it in 0..100 } ?: realBatteryPercentage
                 renderTrollPercentage()
             }
         }
         trollBatteryReceiver = receiver
-        androidx.core.content.ContextCompat.registerReceiver(requireContext(), receiver,
+        val initialBattery = androidx.core.content.ContextCompat.registerReceiver(requireContext(), receiver,
             android.content.IntentFilter(android.content.Intent.ACTION_BATTERY_CHANGED),
             androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Read the sticky intent immediately; a new battery broadcast may not
+        // arrive until the level or charging state changes.
+        receiver.onReceive(requireContext(), initialBattery)
     }
 
     override fun onStop() {
@@ -136,8 +174,10 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
         listOf(R.id.troll_catalog, R.id.troll_styles, R.id.troll_battery_styles).forEach { id ->
             _binding?.root?.findViewById<androidx.recyclerview.widget.RecyclerView>(id)?.adapter = null
         }
-        _binding?.root?.findViewById<android.widget.ImageView>(R.id.troll_selected_artwork)?.let {
-            com.hd.emojibattery.runtime.MediaAssets.clear(it)
+        listOf(R.id.troll_selected_artwork, R.id.troll_selected_style).forEach { id ->
+            _binding?.root?.findViewById<android.widget.ImageView>(id)?.let {
+                com.hd.emojibattery.runtime.MediaAssets.clear(it)
+            }
         }
         gestureSheet?.setOnDismissListener(null)
         gestureSheet?.dismiss()
@@ -160,17 +200,23 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
     private fun updateTrollPreview() {
         renderTrollPercentage()
         if (trollEditor) {
-            _binding?.root?.findViewById<android.widget.ImageView>(R.id.troll_selected_artwork)?.let { image ->
+            listOf(R.id.troll_selected_artwork to trollDraft.batteryArtwork,
+                R.id.troll_selected_style to trollDraft.artwork).forEach { (id, artwork) ->
+            _binding?.root?.findViewById<android.widget.ImageView>(id)?.let { image ->
                 val url = com.hd.emojibattery.runtime.AppliedContent.url(
-                    runCatching { org.json.JSONObject(trollDraft.artwork) }.getOrNull())
+                    runCatching { org.json.JSONObject(artwork) }.getOrNull())
                 if (image.tag != url) {
                     com.hd.emojibattery.runtime.MediaAssets.clear(image)
                     if (url.isNotBlank()) com.hd.emojibattery.runtime.MediaAssets.load(image, url)
                 }
-                image.isVisible = url.isNotBlank()
+                image.isVisible = trollDraft.emoji && url.isNotBlank()
             }
         }
-        if (trollEditor && isResumed && !com.hd.emojibattery.BuildConfig.UI_TEST_MODE) com.hd.emojibattery.GestureAccessibilityService.previewTroll(trollPreviewOwner, trollDraft)
+        }
+        if (trollEditor && isResumed && !com.hd.emojibattery.BuildConfig.UI_TEST_MODE) {
+            if (trollPreviewEnabled) com.hd.emojibattery.GestureAccessibilityService.previewTroll(trollPreviewOwner, trollDraft)
+            else com.hd.emojibattery.GestureAccessibilityService.clearTrollPreview(trollPreviewOwner)
+        }
     }
 
     private fun requestTrollPermission() {
@@ -210,21 +256,28 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
                 .takeIf { grid.tag == catalogKey }
                 ?: com.hd.emojibattery.ui.common.CatalogAdapter(showFavorite = false,
                     selection = if (trollEditor) ({
-                        runCatching { org.json.JSONObject(trollDraft.artwork).optString("id") }.getOrNull()
+                        runCatching { org.json.JSONObject(if (grid.id == R.id.troll_battery_styles) trollDraft.batteryArtwork else trollDraft.artwork).optString("id") }.getOrNull()
                     }) else null, onSelected = onSelected)
             if (grid.adapter !== adapter) {
                 grid.tag = catalogKey
                 grid.adapter = adapter
             }
             val items = catalog().array(catalogKey) ?: org.json.JSONArray()
-            val visibleItems = if (trollEditor && grid.id == R.id.troll_styles) {
-                org.json.JSONArray().apply {
-                    for (index in 0 until items.length()) {
-                        val item = items.optJSONObject(index) ?: continue
-                        if (item.optString("category") == trollStyleCategory) put(item)
+            val visibleItems = org.json.JSONArray().apply {
+                val shownCategories = mutableSetOf<String>()
+                for (index in 0 until items.length()) {
+                    val item = items.optJSONObject(index) ?: continue
+                    val matchesType = item.optBoolean("isBattery", item.optBoolean("isBatery", false)) ==
+                        (grid.id == R.id.troll_battery_styles)
+                    val matchesConcept = !trollEditor || item.optString("category") == trollStyleCategory
+                    if (matchesType && matchesConcept) {
+                        // The entry screen shows one representative per concept;
+                        // Setup retains every style belonging to that concept.
+                        if (!trollEditor && !shownCategories.add(item.optString("category"))) continue
+                        put(item)
                     }
                 }
-            } else items
+            }
             adapter.submit(visibleItems.toCatalogEntries())
         }
         if (!trollEditor) {
@@ -245,10 +298,34 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
             grid.setPadding(0, 0, 0, dp(8))
             grid.clipToPadding = false
             bindGrid(grid, key) { item ->
-                navigate(ScreenIds.BATTERY_TROLL_SETUP, android.os.Bundle().apply { putString("troll_artwork", selectedArtwork(item.id)) })
+                val artwork = selectedArtwork(item.id)
+                val owner = viewLifecycleOwner
+                (requireActivity() as com.hd.emojibattery.MainActivity).requestEmojiEnable(
+                    enableBattery = false,
+                    onAccepted = {
+                        if (isAdded && _binding != null && viewLifecycleOwnerLiveData.value === owner &&
+                            !parentFragmentManager.isStateSaved) {
+                            navigate(ScreenIds.BATTERY_TROLL_SETUP, android.os.Bundle().apply {
+                                putString("troll_artwork", artwork)
+                            })
+                        }
+                    }
+                )
             }
             grid.isNestedScrollingEnabled = false
             return
+        }
+        val items = catalog().array(key)
+        val conceptBatteries = (0 until (items?.length() ?: 0)).asSequence()
+            .mapNotNull { items?.optJSONObject(it) }
+            .filter { it.optBoolean("isBattery", it.optBoolean("isBatery", false)) &&
+                it.optString("category") == trollStyleCategory }
+            .toList()
+        val selectedBatteryId = runCatching {
+            org.json.JSONObject(trollDraft.batteryArtwork).optString("id")
+        }.getOrNull()
+        if (conceptBatteries.none { it.optString("id") == selectedBatteryId }) {
+            trollDraft = trollDraft.copy(batteryArtwork = conceptBatteries.firstOrNull()?.toString().orEmpty())
         }
         binding.featureContent.setPadding(0, dp(8), 0, 0)
         binding.featureToolbar.setPadding(dp(19), dp(16), dp(19), dp(10))
@@ -324,9 +401,11 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
         panel.findViewById<View>(R.id.troll_percentage).setOnClickListener { if (!trollDraft.real) editPercentage() }
         val styles = panel.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.troll_styles)
         val batteries = panel.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.troll_battery_styles)
-        listOf(styles to key, batteries to "battery_styles").forEach { (grid, catalogKey) ->
+        listOf(styles to key, batteries to key).forEach { (grid, catalogKey) ->
             bindGrid(grid, catalogKey) { item ->
-                trollDraft = trollDraft.copy(artwork = com.hd.emojibattery.runtime.AppliedContent.find(requireContext(), catalogKey, item.id)?.toString().orEmpty())
+                val artwork = com.hd.emojibattery.runtime.AppliedContent.find(requireContext(), catalogKey, item.id)?.toString().orEmpty()
+                trollDraft = if (grid.id == R.id.troll_battery_styles) trollDraft.copy(batteryArtwork = artwork)
+                    else trollDraft.copy(artwork = artwork)
                 (styles.adapter as? com.hd.emojibattery.ui.common.CatalogAdapter)?.refreshSelection()
                 (batteries.adapter as? com.hd.emojibattery.ui.common.CatalogAdapter)?.refreshSelection()
                 updateTrollPreview()
@@ -338,7 +417,8 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
                     requestTrollPermission()
                     return@requireAccessibilityUsageAccepted
                 }
-                if (com.hd.emojibattery.runtime.FeatureApply.decorations(requireActivity())) {
+                if (com.hd.emojibattery.runtime.FeatureApply.start(requireActivity(), com.hd.emojibattery.AppliedTrollService::class.java)) {
+                    trollPreviewEnabled = true
                     trollDraft.save(prefs)
                     trollAppliedThisSession = true
                     com.hd.emojibattery.GestureAccessibilityService.clearTrollPreview(trollPreviewOwner)
@@ -563,9 +643,16 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
         }
         notchStyles.forEachIndexed { index, id ->
             panel.findViewById<View>(id).setOnClickListener {
-                selectedNotchStyle = index
-                renderNotchSelection()
-                updateNotchPreview()
+                val select = {
+                    if (isAdded && _binding != null) {
+                        selectedNotchStyle = index
+                        renderNotchSelection()
+                        setNotchEnabled(index != 0)
+                    }
+                }
+                if (index == 0) select()
+                else (requireActivity() as com.hd.emojibattery.MainActivity)
+                    .requestEmojiEnable(enableBattery = false, onAccepted = { select() })
             }
         }
         renderNotchSelection()
@@ -585,14 +672,14 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
                 sizes.apply()
                 // The cards describe fixed shapes, not positions in the remote catalog.
                 prefs.edit().putInt("notch_style", selectedNotchStyle)
-                    .putBoolean("notch_enabled", selectedNotchStyle != 0)
+                    .putBoolean("notch_enabled", selectedNotchStyle != 0 && prefs.getBoolean("notch_enabled", false))
                     .remove("applied_notch").apply()
                 if (com.hd.emojibattery.BuildConfig.UI_TEST_MODE || com.hd.emojibattery.runtime.FeatureApply.decorations(requireActivity())) {
                     appliedNotchStyle = selectedNotchStyle
                     notchDraft.clear()
                     updateNotchPreview()
                     (requireActivity() as com.hd.emojibattery.MainActivity).updateEnableControls()
-                    toast(if (selectedNotchStyle != 0) "Notch applied" else "Notch disabled")
+                    toast(if (prefs.getBoolean("notch_enabled", false)) "Notch applied" else "Notch disabled")
                 }
                 else {
                     val rollback = prefs.edit()
@@ -619,25 +706,31 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
     fun setNotchEnabled(enabled: Boolean) {
         val activity = requireActivity() as com.hd.emojibattery.MainActivity
         val apply = {
-            com.hd.emojibattery.DecorationService.clearNotchPreview(notchPreviewOwner)
             val previous = prefs.getBoolean("notch_enabled", false)
+            if (!enabled) com.hd.emojibattery.DecorationService.clearNotchPreview(notchPreviewOwner)
             // Keep the saved style when disabling; use a pill for the first enable.
             if (enabled && prefs.getInt("notch_style", 0) == 0) {
                 prefs.edit().putInt("notch_style", 1).apply()
                 appliedNotchStyle = 1
                 if (selectedNotchStyle == 0) selectedNotchStyle = 1
             }
+            if (enabled && selectedNotchStyle == 0) {
+                selectedNotchStyle = prefs.getInt("notch_style", 1).coerceIn(1, 3)
+            }
             prefs.edit().putBoolean("notch_enabled", enabled).apply()
-            if (!com.hd.emojibattery.BuildConfig.UI_TEST_MODE &&
+            if (previous != enabled && !com.hd.emojibattery.BuildConfig.UI_TEST_MODE &&
                 !com.hd.emojibattery.runtime.FeatureApply.decorations(activity)) {
                 prefs.edit().putBoolean("notch_enabled", previous).apply()
             }
             activity.updateEnableControls()
             bindFeature()
+            updateNotchPreview()
         }
         if (enabled) {
             activity.updateEnableControls()
-            requireAccessibilityUsageAccepted { apply() }
+            activity.requestEmojiEnable(enableBattery = false, onAccepted = {
+                if (isAdded && _binding != null) apply()
+            })
         } else apply()
     }
 

@@ -13,15 +13,27 @@ import com.hd.emojibattery.R
 
 abstract class OverlayService : Service() {
     protected open val usesAccessibilityHost = false
-    protected val windows by lazy {
+    protected val windows: WindowManager get() =
         (if (usesAccessibilityHost) com.hd.emojibattery.GestureAccessibilityService.active!! else this)
             .getSystemService(WINDOW_SERVICE) as WindowManager
-    }
     protected val handler = Handler(Looper.getMainLooper())
     protected val prefs by lazy { AppliedContent.prefs(this) }
     private val views = mutableListOf<View>()
+    private val awaitAccessibility = object : Runnable {
+        override fun run() {
+            if (com.hd.emojibattery.GestureAccessibilityService.active != null) {
+                clearWindows()
+                render()
+            } else if (AppSettings.isAccessibilityConfigured(this@OverlayService)) {
+                handler.postDelayed(this, 1000)
+            } else stopSelf()
+        }
+    }
     override fun onCreate() {
         super.onCreate()
+        ensureForeground()
+    }
+    private fun ensureForeground() {
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel("active_overlays", "Active overlays", NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
@@ -32,7 +44,19 @@ abstract class OverlayService : Service() {
             .setContentIntent(open).addAction(0, "Stop", stop).setOngoing(true).build())
     }
     final override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // A new foreground-service start can reach an existing instance while a
+        // previous stop is pending. Acknowledge every start, before any early
+        // return or pet rendering, rather than relying only on onCreate().
+        ensureForeground()
         if (intent?.action == "STOP") { onStopRequested(); stopSelf(); return START_NOT_STICKY }
+        handler.removeCallbacks(awaitAccessibility)
+        // Sticky services can restart before Android reconnects the accessibility host.
+        // Keep the applied selection and wait instead of cancelling their restart.
+        if (usesAccessibilityHost && com.hd.emojibattery.GestureAccessibilityService.active == null &&
+            AppSettings.isAccessibilityConfigured(this)) {
+            handler.postDelayed(awaitAccessibility, 1000)
+            return START_STICKY
+        }
         val permitted = if (usesAccessibilityHost) com.hd.emojibattery.GestureAccessibilityService.active != null
             else Settings.canDrawOverlays(this)
         if (!permitted) { stopSelf(); return START_NOT_STICKY }
@@ -46,7 +70,10 @@ abstract class OverlayService : Service() {
     protected open fun onStopRequested() = Unit
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        clearWindows(); render()
+        clearWindows()
+        if (usesAccessibilityHost && com.hd.emojibattery.GestureAccessibilityService.active == null) {
+            handler.post(awaitAccessibility)
+        } else render()
     }
     protected fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
     protected fun add(view: View, width: Int, height: Int, x: Int = 0, y: Int = 0, touch: Boolean = true, unrestricted: Boolean = false): WindowManager.LayoutParams {
@@ -63,6 +90,11 @@ abstract class OverlayService : Service() {
         return params
     }
     protected fun move(view: View, params: WindowManager.LayoutParams) { runCatching { windows.updateViewLayout(view, params) } }
+    protected fun remove(view: View) {
+        if (view is ImageView) MediaAssets.clear(view)
+        runCatching { windows.removeViewImmediate(view) }
+        views.remove(view)
+    }
     protected open fun clearWindows() {
         handler.removeCallbacksAndMessages(null)
         fun release(view: View) {

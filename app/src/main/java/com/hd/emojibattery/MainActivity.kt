@@ -99,7 +99,7 @@ class MainActivity : AppCompatActivity() {
             val fragment = supportFragmentManager.findFragmentById(R.id.main_container)
             val screen = (fragment as? BaseFeatureFragment<*>)?.getScreenId()
                 ?: fragment?.arguments?.getString("screen_id")
-            val reserve = if (screen != null && screen != ScreenIds.INTRO_3 && !ScreenRouter.isMainTab(screen) && !ScreenRouter.isSticker(screen)) dock.height else 0
+            val reserve = if (screen != null && screen != ScreenIds.INTRO_3 && !com.hd.emojibattery.ads.BatteryAdPlacements.isCollapsible(screen) && !ScreenRouter.isMainTab(screen) && !ScreenRouter.isSticker(screen)) dock.height else 0
             findViewById<View>(R.id.battery_content_root).setPadding(0, 0, 0, reserve)
         }
         findViewById<View>(R.id.nav_home).setOnClickListener { selectTab(ScreenIds.HOME) }
@@ -107,8 +107,7 @@ class MainActivity : AppCompatActivity() {
         findViewById<View>(R.id.nav_customize).setOnClickListener { selectTab(ScreenIds.CUSTOMIZE) }
         findViewById<View>(R.id.nav_settings).setOnClickListener { selectTab(ScreenIds.SETTINGS) }
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
-            val safeInsets = insets.getInsets(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout())
-            view.setPadding(safeInsets.left, safeInsets.top, safeInsets.right, 0)
+            applyScreenInsets(view, insets)
             insets
         }
         supportFragmentManager.addOnBackStackChangedListener(::updateChrome)
@@ -138,7 +137,7 @@ class MainActivity : AppCompatActivity() {
                 val currentFragment = supportFragmentManager.findFragmentById(R.id.main_container)
                 val screen = (currentFragment as? BaseFeatureFragment<*>)?.getScreenId()
                     ?: currentFragment?.arguments?.getString("screen_id")
-                val introPages = listOf(ScreenIds.INTRO_1, ScreenIds.INTRO_2, ScreenIds.INTRO_3, ScreenIds.INTRO_4, ScreenIds.INTRO_5)
+                val introPages = listOf(ScreenIds.INTRO_1, ScreenIds.INTRO_2, ScreenIds.INTRO_3, ScreenIds.INTRO_4)
                 val introIndex = introPages.indexOf(screen)
                 if (introIndex > 0) {
                     openScreen(introPages[introIndex - 1], false)
@@ -237,7 +236,17 @@ class MainActivity : AppCompatActivity() {
         ScreenRouter.open(this, R.id.main_container, id, false)
     }
 
+    private fun applyScreenInsets(view: View, insets: WindowInsetsCompat) {
+        val screen = supportFragmentManager.findFragmentById(R.id.main_container)
+            ?.arguments?.getString("screen_id")
+        val isIntro = screen in setOf(ScreenIds.INTRO_1, ScreenIds.INTRO_2, ScreenIds.INTRO_3, ScreenIds.INTRO_4, ScreenIds.INTRO_5)
+        val safeInsets = insets.getInsets(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout())
+        view.setPadding(safeInsets.left, if (isIntro) 0 else safeInsets.top, safeInsets.right, 0)
+    }
+
     private fun updateChrome() {
+        val root = findViewById<View>(R.id.activity_root)
+        ViewCompat.getRootWindowInsets(root)?.let { applyScreenInsets(root, it) }
         val fragment = supportFragmentManager.findFragmentById(R.id.main_container)
         val screen = (fragment as? BaseFeatureFragment<*>)?.getScreenId()
         val controller = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
@@ -248,7 +257,7 @@ class MainActivity : AppCompatActivity() {
         val contentScreen = screen ?: fragment?.arguments?.getString("screen_id")
         val dockHeight = findViewById<View>(R.id.battery_bottom_dock).height
         findViewById<View>(R.id.battery_content_root).setPadding(0, 0, 0,
-            if (contentScreen != null && contentScreen != ScreenIds.INTRO_3 && !ScreenRouter.isMainTab(contentScreen) && !ScreenRouter.isSticker(contentScreen)) dockHeight else 0)
+            if (contentScreen != null && contentScreen != ScreenIds.INTRO_3 && !com.hd.emojibattery.ads.BatteryAdPlacements.isCollapsible(contentScreen) && !ScreenRouter.isMainTab(contentScreen) && !ScreenRouter.isSticker(contentScreen)) dockHeight else 0)
         if (screen != null) {
             val selected = when (screen) { ScreenIds.PET -> 1; ScreenIds.CUSTOMIZE -> 2; ScreenIds.SETTINGS -> 3; else -> 0 }
             for (index in 0 until (bottomNav as android.view.ViewGroup).childCount) {
@@ -581,22 +590,22 @@ class MainActivity : AppCompatActivity() {
             root.findViewById<View>(toggleId)?.visibility = if (firstEnable) View.GONE else View.VISIBLE
             root.findViewById<android.widget.TextView>(labelId)?.text = if (firstEnable) getString(R.string.enable_emoji_battery) else title
         }
-        controls(R.id.home_start, R.id.home_enable, R.id.home_enable_label, "Enable Emoji Battery")
+        controls(R.id.home_start, R.id.home_enable, R.id.home_enable_label, getString(R.string.settings_enable_emoji_battery))
         val petReady = hasOverlayPermissions()
         root.findViewById<View>(R.id.pet_enable)?.visibility = if (petReady) View.GONE else View.VISIBLE
         root.findViewById<View>(R.id.pet_enabled)?.visibility = if (petReady) View.VISIBLE else View.GONE
         root.findViewById<android.widget.TextView>(R.id.pet_enable_label)?.setText(
             if (petReady) R.string.enable_pet else R.string.enable_pet_to_begin
         )
-        controls(R.id.settings_enable, R.id.settings_enabled, R.id.settings_enable_label, "Enable Emoji Battery")
-        controls(R.id.customize_enable, R.id.customize_enabled, R.id.customize_enable_label, "Enable Emoji Battery")
+        controls(R.id.settings_enable, R.id.settings_enabled, R.id.settings_enable_label, getString(R.string.settings_enable_emoji_battery))
+        controls(R.id.customize_enable, R.id.customize_enabled, R.id.customize_enable_label, getString(R.string.settings_enable_emoji_battery))
         if (notch) {
             root.findViewById<View>(R.id.customize_enable)?.visibility = View.GONE
             root.findViewById<View>(R.id.customize_enabled)?.visibility = View.VISIBLE
             root.findViewById<android.widget.TextView>(R.id.customize_enable_label)?.text = "Enable notch"
         }
-        controls(R.id.status_start, R.id.status_enabled, R.id.status_enable_label, "Enable Emoji Battery")
-        controls(R.id.troll_enable, R.id.troll_enabled, R.id.troll_enable_label, "Enable Emoji Battery")
+        controls(R.id.status_start, R.id.status_enabled, R.id.status_enable_label, getString(R.string.settings_enable_emoji_battery))
+        controls(R.id.troll_enable, R.id.troll_enabled, R.id.troll_enable_label, getString(R.string.settings_enable_emoji_battery))
         controls(R.id.sticker_start, R.id.sticker_enable, R.id.sticker_enable_label, "Show Sticker")
         root.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.gesture_enabled)?.apply {
             setOnCheckedChangeListener(null)
@@ -610,10 +619,12 @@ class MainActivity : AppCompatActivity() {
         listOf(R.id.settings_enabled, R.id.customize_enabled, R.id.status_enabled, R.id.troll_enabled).forEach { id ->
             root.findViewById<androidx.appcompat.widget.SwitchCompat>(id)?.apply {
                 setOnCheckedChangeListener(null)
-                isChecked = if (notch && id == R.id.customize_enabled) isDecorationEnabled("notch_enabled") else isEmojiEnabled()
+                isChecked = if (id == R.id.troll_enabled && current is com.hd.emojibattery.ui.customize.CustomizeFragment<*>) current.isTrollEnabled() else if (notch && id == R.id.customize_enabled) isDecorationEnabled("notch_enabled") else isEmojiEnabled()
                 setOnCheckedChangeListener { _, checked ->
                     val current = supportFragmentManager.findFragmentById(R.id.main_container)
-                    if (notch && id == R.id.customize_enabled && current is com.hd.emojibattery.ui.customize.CustomizeFragment<*>) {
+                    if (id == R.id.troll_enabled && current is com.hd.emojibattery.ui.customize.CustomizeFragment<*>) {
+                        current.setTrollEnabled(checked)
+                    } else if (notch && id == R.id.customize_enabled && current is com.hd.emojibattery.ui.customize.CustomizeFragment<*>) {
                         current.setNotchEnabled(checked)
                     } else if (id == R.id.status_enabled && current is com.hd.emojibattery.ui.statusbar.StatusBarFragment<*>) {
                         current.setStatusEnabled(checked)
@@ -622,7 +633,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
         root.findViewById<View>(R.id.home_start)?.setOnClickListener { requestEmojiEnable() }
-        root.findViewById<View>(R.id.troll_enable)?.setOnClickListener { requestEmojiEnable() }
+        root.findViewById<View>(R.id.troll_enable)?.setOnClickListener {
+            (current as? com.hd.emojibattery.ui.customize.CustomizeFragment<*>)?.setTrollEnabled(true)
+        }
         root.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.home_enable)?.apply {
             setOnCheckedChangeListener(null)
             isChecked = isEmojiEnabled()
@@ -652,9 +665,11 @@ class MainActivity : AppCompatActivity() {
 
     fun disableBatteryOverlay() {
         appPrefs.edit().putBoolean("status_overlay_enabled", false)
+            .putBoolean("battery_troll_enabled", false)
             .putBoolean("gesture_enabled", false).apply()
         if (BuildConfig.UI_TEST_MODE) return
         stopService(Intent(this, AppliedStatusService::class.java))
+        stopService(Intent(this, AppliedTrollService::class.java))
         stopService(Intent(this, StatusBarOverlayService::class.java))
         GestureAccessibilityService.active?.refreshStatus()
         if (GestureAccessibilityService.active != null) {

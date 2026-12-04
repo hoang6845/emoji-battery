@@ -79,11 +79,14 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
         }
         if (current == null) setOption("applied_battery", battery.toString())
     }
-    private fun selectedStatus(context: android.content.Context, slot: String): org.json.JSONObject? =
-        runCatching { org.json.JSONObject(prefs.getString("applied_$slot", "").orEmpty()) }.getOrNull()
+    private fun selectedStatus(context: android.content.Context, slot: String): org.json.JSONObject? {
+        val selectionSlot = if (slot == "emotion" && emotionSource == "emotions") "display_emotion" else slot
+        return runCatching { org.json.JSONObject(prefs.getString("applied_$selectionSlot", "").orEmpty()) }.getOrNull()
+    }
     private fun selectStatus(context: android.content.Context, slot: String, key: String, id: String): Boolean {
         val item = com.hd.emojibattery.runtime.AppliedContent.find(context, key, id) ?: return false
-        setOption("applied_$slot", item.toString())
+        // Keep Display Options' emotion independent of the battery's emoji icon.
+        setOption("applied_${if (key == "emotions") "display_emotion" else slot}", item.toString())
         if (key == "battery_styles") {
             listOf("mapping_battery" to "only_battery", "mapping_emoji" to "only_emoji_icon").forEach { (field, source) ->
                 val path = item.optString(field)
@@ -102,6 +105,22 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                     else prefs.getString("applied_$target", "").orEmpty()
                 )
             }.getOrNull()
+            // Entering through either component must populate its matching
+            // counterpart, even when this editor has no battery selection yet.
+            val counterpart = if (key == "only_battery") "emotion" else "battery_component"
+            if (currentItem(counterpart) == null) {
+                val field = if (key == "only_battery") "mapping_battery" else "mapping_emoji"
+                val otherField = if (key == "only_battery") "mapping_emoji" else "mapping_battery"
+                val otherSource = if (key == "only_battery") "only_emoji_icon" else "only_battery"
+                val styles = catalog().array("battery_styles")
+                val style = (0 until (styles?.length() ?: 0)).mapNotNull { styles?.optJSONObject(it) }
+                    .firstOrNull { it.optString(field) == item.optString("src") }
+                val path = style?.optString(otherField).orEmpty()
+                if (path.isNotBlank()) {
+                    com.hd.emojibattery.runtime.AppliedContent.find(context, otherSource, "$otherSource:$path")
+                        ?.let { setOption("applied_$counterpart", it.toString()) }
+                }
+            }
             val matched = com.hd.emojibattery.data.SourceCatalog.matchingBattery(
                 catalog().array("battery_styles"),
                 currentItem("battery_component")?.optString("src").orEmpty(),
@@ -125,7 +144,7 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
         get() = if (arguments?.getBoolean("display_emotion_picker") == true) "emotions" else "only_emoji_icon"
 
     private val isShowBackgroud = false
-    private val isShowEmojiIcon = false
+    private val isShowEmojiIcon = true
     private val tabs = listOf("Emoji", "Battery", "Emotion", "Animation", "Background")
     private var previewListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? =
         null
@@ -266,11 +285,7 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
             view<View>(R.id.status_apply).isVisible = false
             val toolbar = binding.featureToolbar
             toolbar.removeViewAt(toolbar.childCount - 1)
-            toolbar.addView(android.widget.ImageButton(requireContext()).apply {
-                contentDescription = "Done"
-                setImageResource(R.drawable.ic_status_done)
-                setBackgroundResource(R.drawable.bg_back_button)
-                setPadding(dp(10), dp(10), dp(10), dp(10))
+            toolbar.addView(layoutInflater.inflate(R.layout.layout_status_done_button, toolbar, false).apply {
                 setOnClickListener {
                     val edit = prefs.edit()
                     selectionDraft.keySet().forEach { key ->
@@ -287,7 +302,7 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                     selectionDraft.clear()
                     leaveSelection()
                 }
-            }, LinearLayout.LayoutParams(dp(44), dp(44)))
+            })
             requireActivity().onBackPressedDispatcher.addCallback(
                 viewLifecycleOwner,
                 object : androidx.activity.OnBackPressedCallback(true) {
@@ -301,38 +316,13 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
     }
 
     private fun configurePinnedPreview() {
-        val panel = view<LinearLayout>(R.id.feature_status_bar)
-        val preview = panel.findViewById<View>(R.id.status_live_card)
-        if (!preview.isVisible) return
-
-        // Bound the editor to the available screen height. Only the compact live
-        // preview stays above the controls; Start and all settings can scroll.
-        val outerScroll = binding.featureScroll
-        val host = outerScroll.parent as ViewGroup
-        (panel.parent as ViewGroup).removeView(panel)
-        val controls = LinearLayout(requireContext()).apply { orientation = LinearLayout.VERTICAL }
-        val children = (0 until panel.childCount).map { panel.getChildAt(it) }
-        children.filter { it !== preview }.forEach {
-            panel.removeView(it)
-            controls.addView(it)
-        }
-        val content = binding.featureContent
-        panel.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, 0)
-        val controlsScroll = android.widget.ScrollView(requireContext()).apply {
-            isFillViewport = true
-            clipToPadding = false
-            setPadding(0, 0, 0, content.paddingBottom + outerScroll.paddingBottom)
-            addView(controls, ViewGroup.LayoutParams(-1, -2))
-        }
+        if (com.hd.emojibattery.ads.BatteryAdPlacements.isCollapsible(screen)) return
+        if (!view<View>(R.id.status_live_card).isVisible) return
+        val scroll = view<android.widget.ScrollView>(R.id.status_controls_scroll)
+        val contentBottomPadding = scroll.paddingBottom
         binding.featureFooter.addOnLayoutChangeListener { footer, _, _, _, _, _, _, _, _ ->
-            controlsScroll.setPadding(0, 0, 0, content.paddingBottom + footer.height)
+            scroll.setPadding(0, 0, 0, contentBottomPadding + footer.height)
         }
-        panel.addView(controlsScroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        outerScroll.isVisible = false
-        host.addView(panel, host.indexOfChild(outerScroll) + 1, ViewGroup.LayoutParams(-1, -1))
-        // Reparenting detaches StatusRenderer, which clears its loaded artwork.
-        // Render again in the pinned host using the current editor selection.
-        refreshPreview?.invoke()
     }
 
     private fun updateDatePreview(
@@ -390,19 +380,7 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
 
     private fun bindRuntimePreview(panel: View) {
         val label = panel.findViewById<TextView>(R.id.status_preview_value)
-        if (previewHost == null) {
-            val parent = label.parent as android.view.ViewGroup
-            previewHost = android.widget.FrameLayout(requireContext()).also {
-                parent.addView(
-                    it,
-                    parent.indexOfChild(label),
-                    android.view.ViewGroup.LayoutParams(
-                        -1,
-                        (48 * resources.displayMetrics.density).toInt()
-                    )
-                )
-            }
-        }
+        previewHost = panel.findViewById(R.id.status_preview_host)
         label.visibility = View.GONE
         val selectedCatalogItems = mutableMapOf<Int, String?>()
         fun render() {
@@ -445,14 +423,20 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
             }
             val renderer = holder.getChildAt(0) as? com.hd.emojibattery.runtime.StatusRenderer
             if (renderer != null) {
-                renderer.refreshSettings()
+                if (previewPrefs.getBoolean("battery_troll_enabled", false)) renderer.setTrollBattery(
+                    com.hd.emojibattery.runtime.TrollBatteryConfig.read(previewPrefs), artworkOverride = false)
+                else renderer.refreshSettings()
                 return
             }
             holder.addView(
                 com.hd.emojibattery.runtime.StatusRenderer(
                     requireContext(),
-                    prefs = previewPrefs
-                ), android.widget.FrameLayout.LayoutParams(-1, -1)
+                    prefs = previewPrefs,
+                    useLiveNetwork = true
+                ).apply {
+                    if (previewPrefs.getBoolean("battery_troll_enabled", false)) setTrollBattery(
+                        com.hd.emojibattery.runtime.TrollBatteryConfig.read(previewPrefs), artworkOverride = false)
+                }, android.widget.FrameLayout.LayoutParams(-1, -1)
             )
         }
         fun scheduleRender() {
@@ -517,21 +501,25 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
             ScreenIds.STATUS_SCROLL_4,
             ScreenIds.STATUS_SCROLL_6
         )
+        panel.findViewById<android.view.ViewStub>(R.id.status_date_stub)?.let { stub ->
+            if (date) stub.layoutResource = R.layout.layout_status_date_editor
+            stub.inflate()
+        }
         panel.findViewById<View>(R.id.status_icons).isVisible = false
         panel.findViewById<View>(R.id.status_icons)
             .setOnClickListener { navigate(ScreenIds.STATUS_SCROLL_3) }
-        panel.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.status_emoji_categories).isVisible =
-            false
 
         panel.findViewById<View>(R.id.status_editor_sections).isVisible = !picker && !date
         panel.findViewById<View>(R.id.status_live_card).isVisible = !picker
         panel.findViewById<View>(R.id.status_activation_card).isVisible = !picker && !date
         panel.findViewById<View>(R.id.status_icon_panel).isVisible = !picker && !date
-        panel.findViewById<View>(R.id.status_enable).isVisible = picker || date
+        val styledPicker = screen in setOf(ScreenIds.STATUS_MORE_EMOJI, ScreenIds.STATUS_MORE_BATTERY_1, ScreenIds.STATUS_MORE_BATTERY_2)
+        panel.findViewById<View>(R.id.status_enable).isVisible = (picker || date) && !styledPicker
+        panel.findViewById<View>(R.id.status_picker_enable).isVisible = styledPicker
         val part = when (screen) {
-            ScreenIds.STATUS_MORE_BATTERY_1 -> "battery"; ScreenIds.STATUS_MORE_BATTERY_2 -> "emotion"; ScreenIds.STATUS_MORE_BATTERY_3 -> "animation"; ScreenIds.STATUS_MORE_BATTERY_4 -> "background"; ScreenIds.DATE_SETTINGS, ScreenIds.STATUS_SCROLL_5 -> "date"; else -> "emoji"
+            ScreenIds.STATUS_MORE_BATTERY_1 -> "battery"; ScreenIds.STATUS_MORE_BATTERY_2 -> if (emotionSource == "emotions") "display_emotion" else "emotion"; ScreenIds.STATUS_MORE_BATTERY_3 -> "animation"; ScreenIds.STATUS_MORE_BATTERY_4 -> "background"; ScreenIds.DATE_SETTINGS, ScreenIds.STATUS_SCROLL_5 -> "date"; else -> "emoji"
         }
-        panel.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.status_enable).apply {
+        panel.findViewById<androidx.appcompat.widget.SwitchCompat>(if (styledPicker) R.id.status_picker_enable else R.id.status_enable).apply {
             text =
                 if (date) "Enable Date" else "Enable ${if (screen == ScreenIds.STATUS_MORE_BATTERY_2) { if (emotionSource == "emotions") "Emotion" else "Emoji Icon" } else if (screen == ScreenIds.STATUS_MORE_BATTERY_3) "Animation" else "Emoji Battery"}"
             setOnCheckedChangeListener(null)
@@ -551,7 +539,7 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
         panel.findViewById<View>(R.id.status_date).isVisible = !picker && !date
         if (date) {
             val live = panel.findViewById<android.widget.LinearLayout>(R.id.status_live_card)
-            live.layoutParams.height = (118 * resources.displayMetrics.density).toInt()
+            live.layoutParams.height = resources.getDimensionPixelSize(R.dimen.status_date_preview_height)
             for (index in 3 until live.childCount) live.getChildAt(index).isVisible = false
         }
         setupDateAndIcons(panel)
@@ -625,34 +613,24 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                     ).toCatalogEntries()
                 )
             }
-            if (gridId == R.id.status_battery_samples) {
-                scrollToSelectedBattery(
-                    samples,
-                    catalog().array("only_battery").toCatalogEntries()
-                )
-            }
             panel.findViewById<View>(moreId).setOnClickListener { navigate(if (index == 3) ScreenIds.STICKER_MORE else destination) }
-            val section = samples.parent as android.view.ViewGroup
+            val content = samples.parent as LinearLayout
+            val section = content.parent as LinearLayout
+            bindEditorCategories(content, samples, listOf("emojis", "only_battery", "only_emoji_icon", "stickers", "backgrounds")[index])
+            if (gridId == R.id.status_battery_samples) {
+                scrollToSelectedBattery(samples, catalog().array("only_battery").toCatalogEntries())
+            }
             section.isVisible = when (gridId) {
                 R.id.status_background_samples -> isShowBackgroud
                 R.id.status_emoji_samples -> isShowEmojiIcon
                 else -> true
             }
-            if (index == 3) {
-                val slider = section.findViewById<View>(R.id.status_size_animation)
-                val parent = slider.parent as ViewGroup
-                parent.getChildAt(parent.indexOfChild(slider) - 1).apply { isVisible = false; tag = "unused_sticker_size" }
-                slider.isVisible = false
-                slider.tag = "unused_sticker_size"
-            }
-            val oldHeader = section.getChildAt(0)
-            val title = listOf("Emoji", "Battery", "Emoji Icon", "Sticker", "Background")[index]
-            if (oldHeader is TextView) section.removeView(oldHeader)
             val children = (0 until section.childCount).map { section.getChildAt(it) }
                 .filter { it.tag != "collapse_header" && it.tag != "unused_sticker_size" }
-            bindCollapseHeader(section as LinearLayout, title, children)
+            bindCollapseHeader(section, children)
 
         }
+        bindBatteryPercentageColors(panel)
         panel.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.status_background_grid)
             .apply {
                 layoutManager =
@@ -755,7 +733,11 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
         val reusableAdapter = (grid.adapter as? CatalogAdapter).takeIf { grid.tag == tab }
         grid.adapter = (reusableAdapter ?: CatalogAdapter(
             selection = {
-                selectionDraft.getString("applied_${(if (tab == "Battery") "battery_component" else tab.lowercase())}")
+                selectionDraft.getString("applied_${when {
+                    tab == "Battery" -> "battery_component"
+                    tab == "Emotion" && emotionSource == "emotions" -> "display_emotion"
+                    else -> tab.lowercase()
+                }}")
                     ?.let { org.json.JSONObject(it).optString("id") }
                     ?: selectedStatus(
                         requireContext(),
@@ -860,8 +842,7 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
         }
         refreshThemeColors = {
             colors.removeAllViews()
-            colors.addView(artwork(R.drawable.figma_status_custom_color, "Choose custom color").apply {
-                layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(14) }
+            colors.addView(layoutInflater.inflate(R.layout.item_status_custom_color, colors, false).apply {
                 setOnClickListener {
                     val key = colorKey()
                     StatusColorPicker.show(requireContext(), prefs.getInt(key, 0xff3b82f6.toInt())) { color ->
@@ -871,14 +852,11 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                     }
                 }
             })
-            colors.addView(View(requireContext()).apply {
-                setBackgroundColor(0xffdedbfa.toInt())
-                layoutParams = LinearLayout.LayoutParams(dp(1), dp(46)).apply { marginEnd = dp(17) }
-            })
+            colors.addView(layoutInflater.inflate(R.layout.item_status_color_divider, colors, false))
             val defaults = listOf(0xff3b82f6.toInt(), 0xff26215e.toInt(), 0xffedf0fa.toInt(),
                 0xfff04f61.toInt(), 0xff2eb87d.toInt(), 0xff61b8ff.toInt())
             (customColors(colorKey()) + defaults).distinct().forEach { color ->
-                colors.addView(View(requireContext()).apply {
+                colors.addView(layoutInflater.inflate(R.layout.item_status_color, colors, false).apply {
                     contentDescription = "Select color #${String.format("%06X", color and 0xffffff)}"
                     isSelected = prefs.getInt(colorKey(), 0xff3b82f6.toInt()) == color
                     background = GradientDrawable().apply {
@@ -886,7 +864,6 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                         if (prefs.getInt(colorKey(), 0xff3b82f6.toInt()) == color)
                             setStroke(dp(1).coerceAtLeast(1), 0xff9c4ff5.toInt())
                     }
-                    layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginEnd = dp(20) }
                     setOnClickListener { chooseColor(color) }
                 })
             }
@@ -909,7 +886,6 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
         panel.findViewById<View>(R.id.status_apply).setOnClickListener { applyStatusOverlay() }
         if (isSelectionScreen) panel.findViewById<View>(R.id.status_apply).isVisible = false
         bindDisplayOptions(panel, !picker && !date)
-        bindStatusArtwork(panel)
         bindRuntimePreview(panel)
         (requireActivity() as com.hd.emojibattery.MainActivity).updateEnableControls()
     }
@@ -919,38 +895,81 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
 
-    private fun label(value: String) = TextView(requireContext()).apply {
-        text = value
-        textSize = 16f
-        setTextColor(0xff27205f.toInt())
-        typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.nunito_medium)
-        gravity = Gravity.CENTER_VERTICAL
+    private fun bindBatteryPercentageColors(panel: View) {
+        val row = panel.findViewById<LinearLayout>(R.id.status_battery_percentage_colors)
+        val key = "status_percentage_color"
+        fun render() {
+            row.removeAllViews()
+            row.addView(layoutInflater.inflate(R.layout.item_status_custom_color, row, false).apply {
+                setOnClickListener {
+                    StatusColorPicker.show(requireContext(), prefs.getInt(key, 0xff3b82f6.toInt())) { color ->
+                        val palette = customColors(key).toMutableList().apply { remove(color); add(0, color) }
+                        prefs.edit().putInt(key, color)
+                            .putString("custom_palette_$key", palette.joinToString(",")).apply()
+                        render()
+                    }
+                }
+            })
+            row.addView(layoutInflater.inflate(R.layout.item_status_color_divider, row, false))
+            (customColors(key) + listOf(0xff3b82f6.toInt(), 0xff26215e.toInt(),
+                0xffedf0fa.toInt(), 0xfff04f61.toInt(), 0xff2eb87d.toInt())).distinct().forEach { color ->
+                row.addView(layoutInflater.inflate(R.layout.item_status_color, row, false).apply {
+                    contentDescription = "Select percentage color #${String.format("%06X", color and 0xffffff)}"
+                    isSelected = prefs.getInt(key, 0xff3b82f6.toInt()) == color
+                    background = GradientDrawable().apply {
+                        shape = GradientDrawable.OVAL
+                        setColor(color)
+                        if (isSelected) setStroke(dp(1).coerceAtLeast(1), 0xff9c4ff5.toInt())
+                    }
+                    setOnClickListener {
+                        prefs.edit().putInt(key, color).apply()
+                        refreshThemeColors?.invoke()
+                        render()
+                    }
+                })
+            }
+        }
+        render()
     }
 
-    private fun column(padding: Int = 0) = LinearLayout(requireContext()).apply {
-        orientation = LinearLayout.VERTICAL
-        layoutParams = LinearLayout.LayoutParams(-1, -2)
-        setPadding(dp(padding), dp(padding), dp(padding), dp(padding))
+    private fun bindEditorCategories(
+        content: LinearLayout,
+        samples: androidx.recyclerview.widget.RecyclerView,
+        source: String
+    ) {
+        val categories = content.findViewWithTag<androidx.recyclerview.widget.RecyclerView>("status_editor_categories")
+        val raw = catalog().array(source)
+        val items = (0 until (raw?.length() ?: 0)).mapNotNull { raw?.optJSONObject(it) }
+        val names = listOf("All") + items.map { it.optString("category") }
+            .filter { it.isNotBlank() }.distinct()
+        val key = "status_editor_category_$source"
+        val selected = prefs.getString(key, "All").takeIf { it in names } ?: "All"
+        val adapter = samples.adapter as CatalogAdapter
+        lateinit var categoryAdapter: com.hd.emojibattery.ui.home.HomeCategoryAdapter
+        fun select(name: String) {
+            categoryAdapter.submit(names, name)
+            val allowed = items.filter { name == "All" || it.optString("category") == name }
+                .map { it.optString("id") }.toSet()
+            adapter.submit(raw.toCatalogEntries().filter { it.id in allowed })
+            samples.scrollToPosition(0)
+        }
+        categoryAdapter = com.hd.emojibattery.ui.home.HomeCategoryAdapter(
+            displayName = { com.hd.emojibattery.ui.common.categoryDisplayName(it) }
+        ) { name ->
+            prefs.edit().putString(key, name).apply()
+            select(name)
+        }
+        categories.layoutManager = LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
+        categories.adapter = categoryAdapter
+        select(selected)
+        categories.scrollToPosition(names.indexOf(selected))
     }
 
-    private fun artwork(resource: Int, description: String? = null) =
-        ImageView(requireContext()).apply {
-            setImageResource(resource)
-            scaleType = ImageView.ScaleType.FIT_CENTER
-            contentDescription = description
-        }
-
-    private fun bindCollapseHeader(host: LinearLayout, title: String, content: List<View>) {
-        (0 until host.childCount).map { host.getChildAt(it) }
-            .firstOrNull { it.tag == "collapse_header" }?.let { host.removeView(it) }
-        val header = LinearLayout(requireContext()).apply {
-            tag = "collapse_header"
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(-1, dp(48))
-        }
-        header.addView(label(title), LinearLayout.LayoutParams(0, -1, 1f))
-        val arrow = artwork(R.drawable.ic_section_chevron)
-        header.addView(arrow, LinearLayout.LayoutParams(dp(19), dp(11)))
+    private fun bindCollapseHeader(host: LinearLayout, content: List<View>) {
+        val header = (0 until host.childCount).map { host.getChildAt(it) }
+            .first { it.tag == "collapse_header" }
+        val title = header.findViewWithTag<TextView>("collapse_title").text
+        val arrow = header.findViewWithTag<ImageView>("collapse_arrow")
         var expanded = content.firstOrNull()?.isVisible != false
         arrow.rotation = if (expanded) 0f else 180f
         header.contentDescription = "$title, " + if (expanded) "expanded" else "collapsed"
@@ -973,94 +992,49 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                 .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator()).start()
             header.contentDescription = "$title, " + if (expanded) "expanded" else "collapsed"
         }
-        host.addView(header, 0)
     }
 
     private fun bindDisplayOptions(panel: View, visible: Boolean) {
         displayRefreshers.clear()
         val host = panel.findViewById<LinearLayout>(R.id.status_icon_panel)
-        val parent = host.parent as LinearLayout
+        val dateSection = panel.findViewById<LinearLayout>(R.id.status_date_section)
         val dateContent = panel.findViewById<View>(R.id.status_date_panel)
-        if ((dateContent.parent as? View)?.tag == "date_section") {
-            (dateContent.parent as ViewGroup).removeView(dateContent)
-            parent.addView(dateContent, parent.indexOfChild(host))
-        }
-        host.findViewWithTag<View>("display_options_divider")?.let { host.removeView(it) }
-        listOf("display_options", "appearance", "date_section").forEach { tag ->
-            parent.findViewWithTag<View>(tag)?.let { (it.parent as ViewGroup).removeView(it) }
-        }
+        val dateScreen = screen == ScreenIds.DATE_SETTINGS || screen == ScreenIds.STATUS_SCROLL_5
+        panel.findViewById<View>(R.id.status_appearance).isVisible = visible
+        dateSection.isVisible = dateScreen
         panel.findViewById<View>(R.id.status_date).isVisible = false
+        if (dateScreen) {
+            // The standalone date editor uses the same controls without the card/header.
+            dateSection.setPadding(0, 0, 0, 0)
+            dateSection.background = null
+            (dateSection.layoutParams as LinearLayout.LayoutParams).topMargin = 0
+            dateSection.findViewWithTag<View>("collapse_header").isVisible = false
+        }
         if (!visible) return
 
         val iconContent = host.findViewById<View>(R.id.icon_editor_content)
-        bindCollapseHeader(host, "Icon Color Customization", listOf(iconContent))
-        val options = column().apply { tag = "display_options" }
-        val rows = column(12).apply { setBackgroundResource(R.drawable.bg_status_outline) }
+        bindCollapseHeader(host, listOf(iconContent))
+        val options = panel.findViewById<LinearLayout>(R.id.status_display_options)
+        bindCollapseHeader(options, listOf(panel.findViewById(R.id.status_display_rows)))
         val keys = listOf("emotion", "animation", "date")
-        val icons =
-            listOf(R.drawable.figma_emotion, R.drawable.figma_animation, R.drawable.figma_date)
-        val destinations = listOf(
-            ScreenIds.STATUS_MORE_BATTERY_2,
-            ScreenIds.STATUS_MORE_BATTERY_3,
-            ScreenIds.DATE_SETTINGS
-        )
+        val icons = listOf(R.drawable.figma_emotion, R.drawable.figma_animation, R.drawable.figma_date)
+        val switches = listOf(R.id.status_display_emotion_enabled, R.id.status_display_animation_enabled, R.id.status_display_date_enabled)
+        val selectedIds = listOf(R.id.status_display_emotion_selected, R.id.status_display_animation_selected, R.id.status_display_date_selected)
+        val destinations = listOf(ScreenIds.STATUS_MORE_BATTERY_2, ScreenIds.STATUS_MORE_BATTERY_3, ScreenIds.DATE_SETTINGS)
         keys.forEachIndexed { index, key ->
-            val row = LinearLayout(requireContext()).apply { gravity = Gravity.CENTER_VERTICAL }
-            row.addView(artwork(icons[index]), LinearLayout.LayoutParams(dp(28), dp(28)))
-            row.addView(
-                label(key.replaceFirstChar { it.uppercase() }),
-                LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(9) })
-            row.addView(androidx.appcompat.widget.SwitchCompat(requireContext()).apply {
-                contentDescription = "Enable $key"
-                thumbDrawable = androidx.core.content.ContextCompat.getDrawable(
-                    context,
-                    R.drawable.toggle_thumb
-                )
-                trackDrawable = androidx.core.content.ContextCompat.getDrawable(
-                    context,
-                    R.drawable.toggle_track
-                )
-                thumbTintList = null
-                trackTintList = null
-                switchMinWidth = dp(58)
-                isChecked = prefs.getBoolean("status_part_$key", true)
-                setOnCheckedChangeListener { _, checked ->
-                    prefs.edit().putBoolean("status_part_$key", checked).apply()
-                }
-            }, LinearLayout.LayoutParams(dp(60), dp(48)))
-            rows.addView(row)
-            val selected = LinearLayout(requireContext()).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                background = GradientDrawable().apply {
-                    setColor(0xffede9fd.toInt()); cornerRadius = dp(13).toFloat()
-                }
-                setPadding(dp(8), 0, dp(8), 0)
-                layoutParams = LinearLayout.LayoutParams(-1, dp(54))
-                    .apply { marginStart = dp(40); topMargin = dp(5); bottomMargin = dp(12) }
-                setOnClickListener {
-                    navigate(destinations[index], android.os.Bundle().apply {
-                        putBoolean("display_emotion_picker", key == "emotion")
-                    })
-                }
+            panel.findViewById<androidx.appcompat.widget.SwitchCompat>(switches[index]).apply {
+                setOnCheckedChangeListener(null)
+                val preferenceKey = "status_part_${if (key == "emotion") "display_emotion" else key}"
+                isChecked = prefs.getBoolean(preferenceKey, true)
+                setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean(preferenceKey, checked).apply() }
             }
-            selected.addView(
-                label(
-                    listOf(
-                        "Selected Emotion",
-                        "Selected Style",
-                        "Selected Format"
-                    )[index]
-                ).apply { textSize = 14f },
-                LinearLayout.LayoutParams(0, -1, 1f)
-            )
-            val value = LinearLayout(requireContext()).apply {
-                gravity = Gravity.CENTER
-                setPadding(dp(10), 0, dp(10), 0)
-                setBackgroundResource(R.drawable.bg_home_panel)
+            panel.findViewById<View>(selectedIds[index]).setOnClickListener {
+                navigate(destinations[index], android.os.Bundle().apply {
+                    putBoolean("display_emotion_picker", key == "emotion")
+                })
             }
             if (key == "date") {
-                val dateLabel = label("").apply { textSize = 14f }
-                value.addView(dateLabel)
+                val dateLabel = panel.findViewById<TextView>(R.id.status_display_date_value)
                 var dateJob: Job? = null
                 var renderedFormat: String? = null
                 val refresh: () -> Unit = {
@@ -1076,157 +1050,49 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                 displayRefreshers.add(refresh)
                 refresh()
             } else {
-                val selectedArt = artwork(icons[index])
-                value.addView(selectedArt, LinearLayout.LayoutParams(dp(24), dp(24)))
+                val selectedArt = panel.findViewById<ImageView>(if (key == "emotion") R.id.status_display_emotion_value else R.id.status_display_animation_value)
                 var renderedItem: String? = null
                 val refresh: () -> Unit = {
-                    val item =
-                        selectedStatus(requireContext(), key)
+                    val item = selectedStatus(requireContext(), if (key == "emotion") "display_emotion" else key)
                     val identity = item?.toString().orEmpty()
                     if (identity != renderedItem) {
                         renderedItem = identity
                         com.hd.emojibattery.runtime.MediaAssets.clear(selectedArt)
                         selectedArt.setImageResource(icons[index])
                         val url = com.hd.emojibattery.runtime.AppliedContent.url(item)
-                        if (url.isNotBlank()) com.hd.emojibattery.runtime.MediaAssets.load(
-                            selectedArt,
-                            url
-                        )
+                        if (url.isNotBlank()) com.hd.emojibattery.runtime.MediaAssets.load(selectedArt, url)
                     }
                 }
                 displayRefreshers.add(refresh)
                 refresh()
             }
-            value.addView(
-                artwork(R.drawable.ic_section_chevron).apply { rotation = 180f },
-                LinearLayout.LayoutParams(dp(19), dp(11)).apply { marginStart = dp(8) })
-            selected.addView(value, LinearLayout.LayoutParams(-2, dp(37)))
-            rows.addView(selected)
         }
-        options.addView(rows)
-        bindCollapseHeader(options, "Display Options", listOf(rows))
-        host.addView(options, 0)
-        host.addView(View(requireContext()).apply {
-            tag = "display_options_divider"
-            setBackgroundColor(0xffdedbfa.toInt())
-            layoutParams = LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(15) }
-        }, 1)
-
-        val appearance = column().apply {
-            tag = "appearance"
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(13) }
-        }
-        appearance.addView(label("Appearance"), LinearLayout.LayoutParams(-1, dp(35)))
-        val card = column(18).apply { setBackgroundResource(R.drawable.bg_home_panel) }
         listOf(
-            Triple("status_height", "Height", 45),
-            Triple("status_margin_left", "Left Margin", 12),
-            Triple("status_margin_right", "Right Margin", 12)
-        ).forEachIndexed { index, (key, title, default) ->
-            val heading = LinearLayout(requireContext()).apply { gravity = Gravity.CENTER_VERTICAL }
-            heading.addView(label(title), LinearLayout.LayoutParams(0, dp(34), 1f))
-            val valueLabel = label("${prefs.getInt(key, default)}dp")
-            heading.addView(valueLabel)
-            card.addView(heading)
-            card.addView(android.widget.SeekBar(requireContext()).apply {
-                max = if (key == "status_height") 80 else 65
-                progress = prefs.getInt(key, default)
-                progressDrawable = androidx.core.content.ContextCompat.getDrawable(
-                    context,
-                    R.drawable.bg_slider_track
-                )
-                thumb = androidx.core.content.ContextCompat.getDrawable(
-                    context,
-                    R.drawable.bg_slider_thumb
-                )
-                progressTintList = null; progressBackgroundTintList = null; thumbTintList = null
-                splitTrack = false
-                setPadding(0, 0, 0, 0)
-                layoutParams = LinearLayout.LayoutParams(-1, dp(40))
+            Triple("status_height", R.id.status_height_control, R.id.status_height_value),
+            Triple("status_margin_left", R.id.status_margin_left_control, R.id.status_margin_left_value),
+            Triple("status_margin_right", R.id.status_margin_right_control, R.id.status_margin_right_value)
+        ).forEach { (key, controlId, valueId) ->
+            val valueLabel = panel.findViewById<TextView>(valueId)
+            panel.findViewById<android.widget.SeekBar>(controlId).apply {
+                setOnSeekBarChangeListener(null)
+                progress = prefs.getInt(key, if (key == "status_height") 45 else 12)
+                valueLabel.text = "${progress}dp"
                 setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
-                    override fun onProgressChanged(
-                        bar: android.widget.SeekBar?,
-                        value: Int,
-                        user: Boolean
-                    ) {
+                    override fun onProgressChanged(bar: android.widget.SeekBar?, value: Int, user: Boolean) {
                         val size = if (key == "status_height") value.coerceAtLeast(24) else value
                         valueLabel.text = "${size}dp"
                         if (user) prefs.edit().putInt(key, size).apply()
                     }
-
                     override fun onStartTrackingTouch(bar: android.widget.SeekBar?) = Unit
                     override fun onStopTrackingTouch(bar: android.widget.SeekBar?) = Unit
                 })
-            })
-            if (index < 2) card.addView(View(requireContext()).apply {
-                setBackgroundColor(0xffdedbfa.toInt())
-                layoutParams = LinearLayout.LayoutParams(-1, dp(1))
-                    .apply { topMargin = dp(12); bottomMargin = dp(11) }
-            })
-        }
-        appearance.addView(card)
-        parent.addView(appearance, parent.indexOfChild(host) + 1)
-
-        (dateContent.parent as ViewGroup).removeView(dateContent)
-        val dateSection = column(18).apply {
-            tag = "date_section"
-            setBackgroundResource(R.drawable.bg_home_panel)
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(13) }
+            }
         }
         dateContent.isVisible = false
-        dateContent.setPadding(dp(12), dp(16), dp(12), dp(16))
-        dateContent.setBackgroundResource(R.drawable.bg_status_outline)
-        dateSection.addView(dateContent)
-        bindCollapseHeader(dateSection, "Date and time", listOf(dateContent))
-        parent.addView(dateSection, parent.indexOfChild(appearance) + 1)
-    }
-
-    private fun bindStatusArtwork(panel: View) {
-        fun icon(id: Int, width: Int, height: Int) =
-            androidx.core.content.ContextCompat.getDrawable(requireContext(), id)?.apply {
-                setBounds(
-                    0,
-                    0,
-                    (width * resources.displayMetrics.density).toInt(),
-                    (height * resources.displayMetrics.density).toInt()
-                )
-            }
-
-        fun decorate(target: TextView, label: String, start: Int? = null, end: Int? = null) {
-            target.text = label
-            target.compoundDrawablePadding = (9 * resources.displayMetrics.density).toInt()
-            target.setCompoundDrawablesRelative(
-                start?.let { icon(it, 20, 20) },
-                null,
-                end?.let { icon(it, 22, 15) },
-                null
-            )
-        }
-        listOf(
-            R.id.status_more_emoji,
-            R.id.status_more_battery,
-            R.id.status_more_emotion,
-            R.id.status_more_animation,
-            R.id.status_more_background
-        ).forEach {
-            decorate(
-                panel.findViewById(it),
-                "View more",
-                R.drawable.ic_status_grid,
-                R.drawable.ic_status_more
-            )
-            panel.findViewById<View>(it).setBackgroundResource(R.drawable.bg_status_selected)
-        }
-        decorate(
-            panel.findViewById(R.id.status_theme_more),
-            "View more",
-            end = R.drawable.ic_status_more
-        )
-
+        bindCollapseHeader(dateSection, listOf(dateContent))
     }
 
     private fun setupDateAndIcons(panel: View) {
-        val density = resources.displayMetrics.density
         val preview = panel.findViewById<TextView>(R.id.status_preview_value)
         fun options(id: Int, labels: List<String>, key: String, selected: (Int) -> Unit) {
             val group = panel.findViewById<android.widget.GridLayout>(id)
@@ -1241,30 +1107,12 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                 )
             }
             labels.forEachIndexed { index, label ->
-                group.addView(TextView(requireContext()).apply {
+                group.addView((layoutInflater.inflate(if (id == R.id.date_fonts) R.layout.item_status_date_font else R.layout.item_status_date_option, group, false) as TextView).apply {
                     text = label
-                    textSize = if (id == R.id.date_fonts) 14f else 13f
                     if (id == R.id.date_fonts) {
                         typeface = com.hd.emojibattery.runtime.StatusDateFonts.typeface(context, index)
-                        setSingleLine(true)
-                        ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
-                        marqueeRepeatLimit = -1
                         isSelected = true
-                        setPadding(dp(6), 0, dp(6), 0)
                         contentDescription = label
-                    }
-                    gravity = android.view.Gravity.CENTER
-                    setTextColor(0xff27205f.toInt())
-                    layoutParams = android.widget.GridLayout.LayoutParams().apply {
-                        width = 0; height = (48 * density).toInt()
-                        columnSpec =
-                            android.widget.GridLayout.spec(android.widget.GridLayout.UNDEFINED, 1f)
-                        setMargins(
-                            (4 * density).toInt(),
-                            (4 * density).toInt(),
-                            (4 * density).toInt(),
-                            (4 * density).toInt()
-                        )
                     }
                     setOnClickListener { setOption(key, index); selected(index); render() }
                 })
@@ -1291,9 +1139,16 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
         preview.typeface = com.hd.emojibattery.runtime.StatusDateFonts.typeface(
             requireContext(), optionInt("date_font_index", 0)
         )
-        val iconTabs = listOf(R.id.icon_signal, R.id.icon_data, R.id.icon_charge)
+        // Keep existing preference indices for Wifi, Data and Charge.
+        val iconTabs = listOf(R.id.icon_wifi, R.id.icon_data, R.id.icon_charge,
+            R.id.icon_ringer, R.id.icon_hotspot, R.id.icon_airplane, R.id.icon_signal)
         fun iconTab(index: Int) {
             selectedIconTab = index
+            val selectedTab = panel.findViewById<View>(iconTabs[index]).parent as View
+            panel.findViewById<android.widget.HorizontalScrollView>(R.id.icon_tab_scroll).post {
+                panel.findViewById<android.widget.HorizontalScrollView>(R.id.icon_tab_scroll)
+                    .smoothScrollTo((selectedTab.left - dp(10)).coerceAtLeast(0), 0)
+            }
             iconTabs.forEachIndexed { i, id ->
                 panel.findViewById<View>(id).let { target ->
                     val tab = (target.parent as? View)?.takeIf { it.tag == "icon_tab" } ?: target
@@ -1316,9 +1171,9 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
             }
             val group = panel.findViewById<android.widget.GridLayout>(R.id.icon_styles)
             group.removeAllViews()
-            // Signal has color and size controls; only Data and Charge have style grids in Figma.
-            group.isVisible = index != 0
-            panel.findViewById<View>(R.id.icon_style_label).isVisible = index != 0
+            // Only Data and Charge have style grids; the other tabs share Wifi controls.
+            group.isVisible = index == 1 || index == 2
+            panel.findViewById<View>(R.id.icon_style_label).isVisible = index == 1 || index == 2
             val styles = if (index == 1) intArrayOf(
                 R.drawable.figma_data_style_0,
                 R.drawable.figma_data_style_1,
@@ -1338,22 +1193,12 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                 R.drawable.figma_charge_style_6,
                 R.drawable.figma_charge_style_7
             )
-            if (index != 0) styles.forEachIndexed { i, drawable ->
+            if (index == 1 || index == 2) styles.forEachIndexed { i, drawable ->
                 group.addView(
-                    artwork(
-                        drawable,
-                        if (index == 1) "${i + 2}G" else "Charge style ${i + 1}"
-                    ).apply {
-                        setBackgroundResource(R.drawable.bg_status_style)
+                    (layoutInflater.inflate(if (index == 1) R.layout.item_status_data_style else R.layout.item_status_icon_style, group, false) as ImageView).apply {
+                        setImageResource(drawable)
+                        contentDescription = if (index == 1) "${i + 2}G" else "Charge style ${i + 1}"
                         isSelected = prefs.getInt("icon_style_$index", 0) == i
-                        val inset = if (index == 1) 16 else 10
-                        setPadding(dp(inset), dp(inset), dp(inset), dp(inset))
-                        layoutParams = android.widget.GridLayout.LayoutParams().apply {
-                            width = 0; height = dp(57)
-                            columnSpec = android.widget.GridLayout.spec(i % 4, 1f)
-                            rowSpec = android.widget.GridLayout.spec(i / 4)
-                            setMargins(dp(7), dp(7), dp(7), dp(8))
-                        }
                         setOnClickListener {
                             val selected = i
                             prefs.edit().putInt("icon_style_$index", selected).apply()
@@ -1366,38 +1211,13 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
 
         iconTabs.forEachIndexed { index, id ->
             val text = panel.findViewById<TextView>(id)
-            val tabHost = text.parent as ViewGroup
-            if (tabHost.tag != "icon_tab") {
-                val position = tabHost.indexOfChild(text)
-                val params = text.layoutParams
-                tabHost.removeView(text)
-                val row = LinearLayout(requireContext()).apply {
-                    tag = "icon_tab"
-                    gravity = Gravity.CENTER
-                    orientation = LinearLayout.HORIZONTAL
-                }
-                row.addView(
-                    artwork(
-                        listOf(
-                            R.drawable.figma_signal,
-                            R.drawable.figma_data,
-                            R.drawable.figma_charge
-                        )[index]
-                    ),
-                    LinearLayout.LayoutParams(dp(28), dp(28))
-                )
-                text.text = listOf("Signal", "Data", "Charge")[index]
-                text.textSize = 16f
-                row.addView(text, LinearLayout.LayoutParams(-2, -1).apply { marginStart = dp(8) })
-                tabHost.addView(row, position, params)
-                row.setOnClickListener { iconTab(index) }
-            }
+            (text.parent as View).setOnClickListener { iconTab(index) }
             text.setOnClickListener { iconTab(index) }
         }
         iconTab(selectedIconTab ?: when (screen) {
             ScreenIds.STATUS_SCROLL_3 -> 1
             ScreenIds.STATUS_SCROLL_4, ScreenIds.STATUS_SCROLL_6 -> 2
-            else -> prefs.getInt("icon_tab", 0).coerceIn(0, 2)
+            else -> iconTabs.indexOf(R.id.icon_ringer)
         })
         listOf(R.id.date_colors, R.id.icon_colors).forEach { id ->
             fun colorKey() = if (id == R.id.icon_colors) {
@@ -1406,17 +1226,11 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
             val row = panel.findViewById<android.widget.LinearLayout>(id)
             row.removeAllViews()
             if (id == R.id.icon_colors) {
-                row.addView(
-                    artwork(
-                        R.drawable.figma_color_picker,
-                        "Choose custom icon color"
-                    ).apply {
-                        layoutParams =
-                            LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(14) }
+                row.addView((layoutInflater.inflate(R.layout.item_status_custom_color, row, false) as ImageView).apply {
+                        setImageResource(R.drawable.figma_color_picker)
+                        contentDescription = "Choose custom icon color"
                         setOnClickListener {
-                            val input = android.widget.EditText(requireContext()).apply {
-                                setSingleLine()
-                                hint = "#RRGGBB"
+                            val input = (layoutInflater.inflate(R.layout.dialog_status_icon_color, null) as android.widget.EditText).apply {
                                 setText(
                                     String.format(
                                         "#%06X",
@@ -1448,11 +1262,7 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                             dialog.show()
                         }
                     })
-                row.addView(View(requireContext()).apply {
-                    setBackgroundColor(0xffdedbfa.toInt())
-                    layoutParams =
-                        LinearLayout.LayoutParams(dp(1), dp(46)).apply { marginEnd = dp(17) }
-                })
+                row.addView(layoutInflater.inflate(R.layout.item_status_color_divider, row, false))
             }
             listOf(
                 0xff3b82f6,
@@ -1462,14 +1272,12 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                 0xff2eb87d,
                 0xff61b8ff
             ).forEach { color ->
-                row.addView(View(requireContext()).apply {
+                row.addView(layoutInflater.inflate(R.layout.item_status_color, row, false).apply {
                     contentDescription = "Select color ${color.toString(16)}"
                     background = android.graphics.drawable.GradientDrawable().apply {
                         shape =
                             android.graphics.drawable.GradientDrawable.OVAL; setColor(color.toInt())
                     }
-                    layoutParams = android.widget.LinearLayout.LayoutParams(dp(40), dp(40))
-                        .apply { marginEnd = dp(20) }
                     setOnClickListener {
                         setOption(
                             colorKey(),
@@ -1509,27 +1317,16 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
             "emotions" -> "Emotion"
             else -> if (arguments?.getBoolean("explore_emoji") == true) "Emoji" else "Emoji Icon"
         }
-        binding.featureTitle.textSize = 22f
-        binding.featureContent.setPadding(dp(16), dp(10), dp(15), dp(14))
-        panel.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.status_enable).apply {
-            layoutParams = (layoutParams as LinearLayout.LayoutParams).apply { height = dp(56); bottomMargin = dp(12) }
-            setPadding(dp(19), 0, dp(19), 0)
-            textSize = 16f
-            typeface = androidx.core.content.res.ResourcesCompat.getFont(context, R.font.nunito_medium)
-            background = GradientDrawable().apply {
-                cornerRadius = dp(65).toFloat()
-                setColor(android.graphics.Color.TRANSPARENT)
-                setStroke(dp(1).coerceAtLeast(1), 0x54a2a2a2)
-            }
-            setThumbResource(R.drawable.toggle_thumb)
-            setTrackResource(R.drawable.toggle_track)
-            thumbTintList = null
-            trackTintList = null
-            switchMinWidth = dp(58)
-            compoundDrawablePadding = dp(12)
+        binding.featureTitle.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX,
+            resources.getDimension(R.dimen.status_picker_title_size))
+        panel.setPadding(
+            resources.getDimensionPixelSize(R.dimen.status_picker_padding_left),
+            resources.getDimensionPixelSize(R.dimen.status_picker_padding_top),
+            resources.getDimensionPixelSize(R.dimen.status_picker_padding_right), 0)
+        panel.findViewById<android.widget.ScrollView>(R.id.status_controls_scroll).apply {
+            isFillViewport = false
+            setPadding(0, 0, 0, resources.getDimensionPixelSize(R.dimen.status_picker_padding_bottom))
         }
-        val host = panel as LinearLayout
-        host.findViewWithTag<View>("status_picker_size")?.let { host.removeView(it) }
         val sizeId = when (source) {
             "only_battery" -> R.id.status_size_battery
             "only_emoji_icon", "emotions" -> R.id.status_size_emotion
@@ -1541,24 +1338,12 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
             "emotions" -> "Emotion size"
             else -> "Emoji icon size"
         }
-        val sizeControls = LinearLayout(requireContext()).apply {
-            tag = "status_picker_size"
-            orientation = LinearLayout.VERTICAL
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) }
-        }
-        val sizeLabel = TextView(requireContext()).apply {
-            textSize = 14f
-            setTextColor(0xff27205f.toInt())
-        }
-        sizeControls.addView(sizeLabel)
-        sizeControls.addView(android.widget.SeekBar(requireContext()).apply {
-            min = 8
-            max = 100
+        panel.findViewById<View>(R.id.status_picker_size_controls).isVisible = true
+        val sizeLabel = panel.findViewById<TextView>(R.id.status_picker_size_label)
+        panel.findViewById<android.widget.SeekBar>(R.id.status_picker_size_slider).apply {
+            setOnSeekBarChangeListener(null)
             progress = optionInt(sizeKey, if (source == "only_battery") 35 else 40).coerceIn(min, max)
             contentDescription = sizeTitle
-            progressDrawable = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.bg_slider_track)
-            thumb = androidx.core.content.ContextCompat.getDrawable(context, R.drawable.bg_slider_thumb)
-            splitTrack = false
             sizeLabel.text = "$sizeTitle    ${progress}dp"
             setOnSeekBarChangeListener(object : android.widget.SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(bar: android.widget.SeekBar?, value: Int, fromUser: Boolean) {
@@ -1568,17 +1353,10 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                 override fun onStartTrackingTouch(bar: android.widget.SeekBar?) = Unit
                 override fun onStopTrackingTouch(bar: android.widget.SeekBar?) = Unit
             })
-        }, LinearLayout.LayoutParams(-1, dp(48)))
-        host.addView(sizeControls, host.indexOfChild(grid))
-        host.findViewWithTag<View>("emoji_picker_categories")?.let { host.removeView(it) }
-        val row = LinearLayout(requireContext()).apply {
-            tag = "emoji_picker_categories"
-            gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(-1, dp(34)).apply { bottomMargin = dp(8) }
         }
-        row.addView(artwork(R.drawable.figma_status_picker_hot, "Hot"), LinearLayout.LayoutParams(dp(63), dp(34)))
-        val scroll = android.widget.HorizontalScrollView(requireContext()).apply { isHorizontalScrollBarEnabled = false }
-        val categories = LinearLayout(requireContext())
+        panel.findViewById<View>(R.id.status_picker_categories).isVisible = true
+        val categories = panel.findViewById<LinearLayout>(R.id.status_picker_category_items)
+        categories.removeAllViews()
         val legacyNames = listOf("Naruto", "BTS", "One Piece", "Halloween", "Undertale", "Pokemon", "Mario", "Sonic", "LOL", "Character", "Marvel", "Attach on Titan", "SpongerBob", "Rick & Morty", "Anime Star", "Stitch", "Bleach", "Geshin Impact", "Horror and Creppypasta", "Loopy")
         val names = catalog().array(source).let { raw -> (0 until (raw?.length() ?: 0)).mapNotNull { raw?.optJSONObject(it)?.optString("category") }.filter { it.isNotBlank() }.distinct() }.ifEmpty { legacyNames }
         val selected = prefs.getString("status_picker_category_$source", names.first()) ?: names.first()
@@ -1597,35 +1375,38 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
             })
             for (i in 0 until categories.childCount) {
                 val chip = categories.getChildAt(i) as TextView
-                chip.background = if (chip.text == name) android.graphics.drawable.LayerDrawable(arrayOf(
-                    android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT),
-                    androidx.core.content.ContextCompat.getDrawable(requireContext(), R.drawable.bg_primary_button)!!
-                )).apply { setLayerHeight(1, dp(2)); setLayerGravity(1, Gravity.BOTTOM) } else null
+                chip.isSelected = chip.tag == name
+                chip.background = null
+                val indicator = androidx.core.content.ContextCompat.getDrawable(
+                    requireContext(), R.drawable.figma_home_category_indicator
+                )?.mutate()?.apply {
+                    setBounds(0, 0, (chip.paint.measureText(chip.text.toString()) - dp(5)).toInt().coerceAtLeast(1), dp(2).coerceAtLeast(1))
+                    alpha = if (chip.isSelected) 255 else 0
+                }
+                chip.compoundDrawablePadding = dp(2)
+                chip.setCompoundDrawables(null, null, null, indicator)
             }
         }
         names.forEach { name ->
-            categories.addView(TextView(requireContext()).apply {
-                text = name; textSize = 14f; gravity = Gravity.CENTER
-                setTextColor(0xff8880c1.toInt())
-                setPadding(0, 0, 0, dp(4))
-                layoutParams = LinearLayout.LayoutParams(-2, dp(25)).apply { marginEnd = dp(13) }
+            categories.addView((layoutInflater.inflate(R.layout.item_status_picker_category, categories, false) as TextView).apply {
+                text = com.hd.emojibattery.ui.common.categoryDisplayName(name)
+                tag = name
                 setOnClickListener {
                     prefs.edit().putString("status_picker_category_$source", name).apply()
                     showCategory(name)
                 }
             })
         }
-        scroll.addView(categories)
-        row.addView(scroll, LinearLayout.LayoutParams(0, dp(25), 1f).apply { marginStart = dp(7); marginEnd = dp(14) })
-        row.addView(artwork(R.drawable.figma_status_picker_sort, "Sort emoji icons").apply {
+        panel.findViewById<View>(R.id.status_picker_sort).apply {
             setOnClickListener {
-                androidx.appcompat.app.AlertDialog.Builder(requireContext()).setTitle("Sort emoji icons")
-                    .setItems(arrayOf("Default", "Name A–Z")) { _, which ->
-                        showCategory(prefs.getString("status_picker_category_$source", names.first()) ?: names.first(), which == 1)
-                    }.show()
+                val dialog = com.hd.emojibattery.ui.common.createCategoryDialog(requireContext(), names) { name ->
+                    prefs.edit().putString("status_picker_category_$source", name).apply()
+                    showCategory(name)
+                }
+                trackDialog(dialog)
+                dialog.show()
             }
-        }, LinearLayout.LayoutParams(dp(25), dp(25)))
-        host.addView(row, host.indexOfChild(grid))
+        }
         if (grid.itemDecorationCount == 0) grid.addItemDecoration(object : androidx.recyclerview.widget.RecyclerView.ItemDecoration() {
             override fun getItemOffsets(outRect: android.graphics.Rect, view: View, parent: androidx.recyclerview.widget.RecyclerView, state: androidx.recyclerview.widget.RecyclerView.State) {
                 outRect.bottom = dp(6)

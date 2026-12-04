@@ -23,6 +23,8 @@ import com.google.gson.annotations.SerializedName
 data class TrollBatteryConfig(
     @SerializedName("artwork")
     val artwork: String = "",
+    @SerializedName("batteryArtwork")
+    val batteryArtwork: String = "",
     @SerializedName("size")
     val size: Int = 30,
     @SerializedName("textSize")
@@ -39,16 +41,33 @@ data class TrollBatteryConfig(
     val real: Boolean = false
 ) : java.io.Serializable {
     fun save(prefs: SharedPreferences) {
+        syncStatusArtwork(prefs)
         prefs.edit().putString("applied_troll", artwork)
+            .putString("applied_troll_battery", batteryArtwork)
             .putInt("custom_size_${R.id.troll_size}", size).putInt("troll_text_size", textSize)
             .putInt("fake_percentage", number).putBoolean("troll_emoji_enabled", emoji)
             .putBoolean("troll_show_percentage", showNumber).putBoolean("troll_random", random)
             .putBoolean("troll_edit_real", real).putBoolean("battery_troll_enabled", true).apply()
     }
 
+    /** Both editors modify the same applied battery layers. */
+    fun syncStatusArtwork(prefs: SharedPreferences) {
+        prefs.edit().putString("applied_battery", batteryArtwork.ifBlank { artwork })
+            .putString("applied_battery_component", batteryArtwork.ifBlank { artwork })
+            .putString("applied_emotion", artwork)
+            .putBoolean("status_battery_composite", batteryArtwork.isNotBlank())
+            .putBoolean("status_part_battery", emoji).putBoolean("status_part_emotion", emoji)
+            .putBoolean("status_show_percentage", showNumber)
+            .putInt("size_${R.id.status_size_battery}", size)
+            .putInt("size_${R.id.status_size_emotion}", size)
+            .putInt("icon_size", textSize).putBoolean("troll_shared_status", true)
+            .putBoolean("status_overlay_enabled", true).apply()
+    }
+
     companion object {
         fun read(prefs: SharedPreferences) = TrollBatteryConfig(
             artwork = prefs.getString("applied_troll", "").orEmpty(),
+            batteryArtwork = prefs.getString("applied_troll_battery", "").orEmpty(),
             size = prefs.getInt("custom_size_${R.id.troll_size}", 30).coerceIn(15, 120),
             textSize = prefs.getInt("troll_text_size", 15).coerceIn(8, 32),
             number = prefs.getInt("fake_percentage", 999),
@@ -107,23 +126,8 @@ class TrollBatteryOverlay(private val context: Context) {
             handler.postDelayed(ticker, 3000)
         } else windows.updateViewLayout(content, params)
     }
-    // Use the same renderer without changing the saved Custom Status Bar selection.
-    private fun statusPreferences(): SharedPreferences {
-        val saved = AppliedContent.prefs(context)
-        val catalog = com.hd.emojibattery.data.AppContentRepository.get(context)
-        val defaults = mapOf(
-            "applied_background" to catalog.array("backgrounds")?.optJSONObject(0)?.toString(),
-            "applied_animation" to catalog.array("animations")?.optJSONObject(0)?.toString()
-        )
-        return object : SharedPreferences by saved {
-            override fun getString(key: String?, defValue: String?): String? =
-                if (defaults.containsKey(key)) defaults[key] ?: defValue else saved.getString(key, defValue)
-            override fun getBoolean(key: String?, defValue: Boolean): Boolean = when (key) {
-                "status_part_background", "status_part_animation" -> true
-                else -> saved.getBoolean(key, defValue)
-            }
-        }
-    }
+    // Preview and Apply must read the same saved background and animation.
+    private fun statusPreferences(): SharedPreferences = AppliedContent.prefs(context)
 
     private fun position(): WindowManager.LayoutParams {
         val density = context.resources.displayMetrics.density

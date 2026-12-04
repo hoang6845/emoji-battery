@@ -315,6 +315,7 @@ class CatalogAdapter(
 
 /** Presentation only: category keys must remain unchanged for catalog filtering. */
 fun categoryDisplayName(value: String): String = value.replace('_', ' ').trim()
+    .replace(Regex("(?<=\\p{L})(?=\\p{N})|(?<=\\p{N})(?=\\p{L})"), " ")
     .split(Regex("\\s+"))
     .joinToString(" ") { word ->
         word.lowercase(java.util.Locale.ROOT).replaceFirstChar { it.titlecase(java.util.Locale.ROOT) }
@@ -374,6 +375,15 @@ class CategoryAdapter(
             setPadding((7 * dp).toInt(), 0, (7 * dp).toInt(), 0)
             layoutParams = RecyclerView.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, (34 * dp).toInt())
         }
+        if (!pillGrid) (view as android.widget.TextView).apply {
+            textSize = 14f
+            typeface = androidx.core.content.res.ResourcesCompat.getFont(context, com.hd.emojibattery.R.font.nunito_medium)
+            includeFontPadding = false
+            setSingleLine()
+            background = null
+            setTextColor(0xff8880c1.toInt())
+            compoundDrawablePadding = (2 * resources.displayMetrics.density + 0.5f).toInt()
+        }
         return Holder(view as android.widget.TextView)
     }
     override fun getItemCount() = names.size
@@ -384,17 +394,20 @@ class CategoryAdapter(
         } else holder.bind(names[position])
     }
     inner class Holder(private val view: android.widget.TextView) : RecyclerView.ViewHolder(view) {
+        private val indicator = if (pillGrid) null else androidx.core.content.ContextCompat.getDrawable(
+            view.context, com.hd.emojibattery.R.drawable.figma_home_category_indicator
+        )?.mutate()
+
         fun bindSelection(name: String) {
             view.isSelected = name == selected
-            if (stickerStyle) {
-                view.setTextColor(0xff8880c1.toInt())
-                view.background = null
-                view.paintFlags = if (view.isSelected) view.paintFlags or android.graphics.Paint.UNDERLINE_TEXT_FLAG
-                    else view.paintFlags and android.graphics.Paint.UNDERLINE_TEXT_FLAG.inv()
-            }
-            if (chargingStyle) {
-                view.setTextColor(if (view.isSelected) android.graphics.Color.WHITE else 0xff27205f.toInt())
-                view.setBackgroundResource(if (view.isSelected) com.hd.emojibattery.R.drawable.bg_primary_button else com.hd.emojibattery.R.drawable.bg_charging_category)
+            if (!pillGrid) {
+                val density = view.resources.displayMetrics.density
+                indicator?.apply {
+                    setBounds(0, 0, (view.paint.measureText(view.text.toString()) - 5 * density).toInt().coerceAtLeast(1),
+                        (2 * density + 0.5f).toInt().coerceAtLeast(1))
+                    alpha = if (view.isSelected) 255 else 0
+                }
+                view.setCompoundDrawables(null, null, null, indicator)
             }
             if (pillGrid) view.background = android.graphics.drawable.GradientDrawable().apply {
                 cornerRadius = 24 * view.resources.displayMetrics.density
@@ -403,7 +416,7 @@ class CategoryAdapter(
             }
         }
         fun bind(name: String) {
-            view.text = if (stickerStyle) categoryDisplayName(name) else name
+            view.text = categoryDisplayName(name)
             bindSelection(name)
             view.setOnClickListener {
                 val position = bindingAdapterPosition

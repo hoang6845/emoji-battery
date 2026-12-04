@@ -23,7 +23,10 @@ fun createCategoryDialog(
     val list = androidx.recyclerview.widget.RecyclerView(context).apply {
         layoutManager = GridLayoutManager(context, 3)
         setPadding(dp(10), dp(24), dp(9), dp(25))
-        clipToPadding = false
+        // Clip scrolling rows at both the padded edges and the rounded panel outline.
+        clipToPadding = true
+        clipToOutline = true
+        overScrollMode = android.view.View.OVER_SCROLL_NEVER
         background = rounded(android.graphics.Color.WHITE, 26)
         adapter = CategoryAdapter(pillGrid = true) { category ->
             dialog.dismiss()

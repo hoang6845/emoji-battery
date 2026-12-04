@@ -11,7 +11,10 @@ import androidx.recyclerview.widget.RecyclerView
 import com.hd.emojibattery.R
 
 /** Native category controls with the artwork exported from Figma node 919:418. */
-internal class HomeCategoryAdapter(private val onSelected: (String) -> Unit) :
+internal class HomeCategoryAdapter(
+    private val displayName: (String) -> String = { com.hd.emojibattery.ui.common.categoryDisplayName(it) },
+    private val onSelected: (String) -> Unit
+) :
     RecyclerView.Adapter<HomeCategoryAdapter.Holder>() {
     private var names: List<String> = emptyList()
     private var selected = ""
@@ -59,13 +62,14 @@ internal class HomeCategoryAdapter(private val onSelected: (String) -> Unit) :
     inner class Holder(private val row: LinearLayout, private val label: TextView, private val indicator: ImageView) :
         RecyclerView.ViewHolder(row) {
         fun bind(name: String) {
-            label.text = name
+            val title = displayName(name)
+            label.text = title
             indicator.layoutParams = (indicator.layoutParams as LinearLayout.LayoutParams).apply {
-                width = (label.paint.measureText(name) - 5 * row.resources.displayMetrics.density).toInt().coerceAtLeast(1)
+                width = (label.paint.measureText(title) - 5 * row.resources.displayMetrics.density).toInt().coerceAtLeast(1)
             }
             row.isSelected = name == selected
             indicator.visibility = if (row.isSelected) View.VISIBLE else View.INVISIBLE
-            row.contentDescription = name
+            row.contentDescription = title
             row.setOnClickListener {
                 if (bindingAdapterPosition != RecyclerView.NO_POSITION) onSelected(names[bindingAdapterPosition])
             }

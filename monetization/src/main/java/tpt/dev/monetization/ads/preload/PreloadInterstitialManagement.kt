@@ -114,8 +114,12 @@ class PreloadInterstitialManagement(
             return
         }
 
-        val staged = adsManager.activeRemoteAdsConfig()?.configs?.interHighPreloadOnly == true
-        val adRequests = adsManager.resolveAdRequests(adKey).filter {
+        val resolvedRequests = adsManager.resolveAdRequests(adKey)
+        // A global high-only switch must not disable single-unit placements
+        // (including Splash) that have no high floor configured.
+        val staged = adsManager.activeRemoteAdsConfig()?.configs?.interHighPreloadOnly == true &&
+            resolvedRequests.any { it.adItemKey.endsWith("_high") }
+        val adRequests = resolvedRequests.filter {
             when {
                 fallback -> it.adItemKey.endsWith("_medium") || it.adItemKey.endsWith("_all")
                 staged -> it.adItemKey.endsWith("_high")
@@ -330,8 +334,9 @@ class PreloadInterstitialManagement(
         shouldShow: () -> Boolean,
         onAdClosed: ((Boolean) -> Unit)? = null,
         onAdShowed: (() -> Unit)? = null,
-        onAdPresenting: (() -> Unit)? = null
-    ) = showInternal(activity, adKey, false, onAdShowed, onAdClosed, shouldShow, onAdPresenting)
+        onAdPresenting: (() -> Unit)? = null,
+        prepareDelayMillis: Long = 500L
+    ) = showInternal(activity, adKey, false, onAdShowed, onAdClosed, shouldShow, onAdPresenting, prepareDelayMillis)
 
     private fun showInternal(
         activity: Activity,
@@ -340,7 +345,8 @@ class PreloadInterstitialManagement(
         onAdShowed: (() -> Unit)?,
         onAdClosed: ((Boolean) -> Unit)?,
         shouldShow: (() -> Boolean)?,
-        onAdPresenting: (() -> Unit)? = null
+        onAdPresenting: (() -> Unit)? = null,
+        prepareDelayMillis: Long = 500L
     ) {
         if (shouldShow?.invoke() == false) {
             onAdClosed?.invoke(false)
@@ -589,7 +595,7 @@ class PreloadInterstitialManagement(
                 )
                 onAdClosed?.invoke(false)
             }
-        }, 500)
+        }, prepareDelayMillis.coerceAtLeast(0L))
     }
 
     private fun invokeOnAdClosedWhenResumed(

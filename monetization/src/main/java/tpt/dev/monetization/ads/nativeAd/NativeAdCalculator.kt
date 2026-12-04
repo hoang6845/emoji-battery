@@ -50,11 +50,18 @@ object NativeAdCalculator {
             (nativeAdView.callToActionView as? Button)?.text =
                 nativeAd.callToAction
         }
+        val iconContainer = nativeAdView.findViewById<View>(R.id.viewAdIcon)
+        val iconContainerVisibility = iconContainer?.let {
+            initialVisibility.getOrPut(it) { it.visibility }
+        }
         if (nativeAd.icon == null) {
-            nativeAdView.iconView?.visibility = View.INVISIBLE
+            nativeAdView.iconView?.visibility = View.GONE
+            (nativeAdView.iconView as? ImageView)?.setImageDrawable(null)
+            iconContainer?.visibility = View.GONE
         } else {
             (nativeAdView.iconView as? ImageView)?.setImageDrawable(nativeAd.icon?.drawable)
             nativeAdView.iconView?.visibility = View.VISIBLE
+            iconContainer?.visibility = iconContainerVisibility ?: View.VISIBLE
         }
         if (nativeAd.starRating == null) {
             nativeAdView.starRatingView?.visibility = View.INVISIBLE

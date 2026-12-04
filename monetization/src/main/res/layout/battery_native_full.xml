@@ -176,18 +176,11 @@
                 <!-- Call To Action Button -->
                 <androidx.appcompat.widget.AppCompatButton
                     android:id="@+id/ad_call_to_action"
+                    style="@style/BatteryAdCallToAction"
                     android:layout_width="match_parent"
-                    android:layout_height="46dp"
+                    android:layout_height="56dp"
                     android:layout_marginTop="10dp"
-                    android:background="@drawable/bg_cta_button_blue"
-                    android:backgroundTint="#FF80BF"
-                    android:gravity="center"
                     app:layout_constraintTop_toBottomOf="@id/viewAdIcon"
-                    android:stateListAnimator="@null"
-                    android:textAllCaps="true"
-                    android:textColor="#ffffff"
-                    android:textSize="14sp"
-                    android:textStyle="bold"
                     tools:text="INSTALL" />
 
             </androidx.constraintlayout.widget.ConstraintLayout>

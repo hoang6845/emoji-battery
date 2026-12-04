@@ -10,6 +10,7 @@ import androidx.fragment.app.Fragment
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.withResumed
 import com.google.android.libraries.ads.mobile.sdk.nativead.NativeAd
@@ -139,6 +140,11 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
         }
         fun ready() {
             owner.lifecycleScope.launch {
+                // Fragment ON_RESUME can run before the Activity/process finish their
+                // own resume dispatch. The manager checks all three at show time.
+                ProcessLifecycleOwner.get().lifecycle.withResumed { }
+                activity.lifecycle.withResumed { }
+                yield()
                 owner.lifecycle.withResumed {
                     if (finished || !current()) return@withResumed
                     if (!gate.canShow(SystemClock.elapsedRealtime()) || !enabled()) { navigate(); return@withResumed }
@@ -146,6 +152,9 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
                     showRequested = true
                     inter.setCustomShowInterval(key, 0L)
                     inter.showGuarded(activity, key,
+                        // Splash already covers loading. An extra prepare delay can
+                        // discard an ad that loaded just before its deadline.
+                        prepareDelayMillis = 0L,
                         shouldShow = { !finished && current() && enabled() &&
                             owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED) &&
                             gate.canShow(SystemClock.elapsedRealtime()) },
@@ -169,16 +178,17 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
                 handler.removeCallbacks(timeout)
             }
         })
-        keys.forEach { nativeKey ->
-            prepared.add(nativeKey)
-            ads.preloadNativeManagement.load(activity, nativeKey)
-        }
+        // Start the time-critical fullscreen request before background native loads.
         inter.loadForOwner(activity, key, owner) {
             if (!finished && current()) {
                 val loaded = inter.isLoaded(key)
                 android.util.Log.d("BatterySplash", "Interstitial load completed: loaded=$loaded")
                 if (gate.onInterComplete(loaded, SystemClock.elapsedRealtime())) ready()
             }
+        }
+        keys.forEach { nativeKey ->
+            prepared.add(nativeKey)
+            ads.preloadNativeManagement.load(activity, nativeKey)
         }
     }
 
@@ -310,6 +320,7 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
         ads.setAppOpenAdEnabled(fragment is com.hd.emojibattery.ui.common.BaseFeatureFragment<*>)
         val footer = fragment.view?.findViewById<View>(R.id.feature_footer)
         if (fragment is com.hd.emojibattery.ui.common.BaseFeatureFragment<*> &&
+            !BatteryAdPlacements.isCollapsible(screen) &&
             !com.hd.emojibattery.ui.navigation.ScreenRouter.isSticker(screen) &&
             !com.hd.emojibattery.ui.navigation.ScreenRouter.isMainTab(screen)) {
             host.post {
@@ -323,7 +334,7 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
             if (screen == S.LANGUAGE) languageAdComplete.value = true
             return
         }
-        if (screen in setOf(S.INTRO_2, S.INTRO_3, S.INTRO_4)) {
+        if (screen in setOf(S.INTRO_1, S.INTRO_3, S.INTRO_4)) {
             BatteryAdPlacements.native(screen)?.let { key ->
                 // Re-entering an intro always starts a new opportunity, even when
                 // its remote configuration disables automatic background refill.
@@ -400,7 +411,7 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
         } else if (nativeKey != null && nativeKey !in oneShotConsumed) {
             // Inflate the actual ad layout before loading: skeleton and creative share
             // the same measured space, including the inline intro placements.
-            val introNative = screen == S.INTRO_2 || fullNative || screen == S.INTRO_4
+            val introNative = screen == S.INTRO_1 || fullNative || screen == S.INTRO_4
             val loadingIntroView = if (introNative && ads.isConfiguredPlacementEnabled(nativeKey)) ViewNativeAd(activity).apply {
                 val layout = ads.resolveNativeLayoutRes(activity, nativeKey)
                 setLayoutNativeAd(if (layout != 0) layout else if (fullNative)

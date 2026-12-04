@@ -13,8 +13,8 @@ object BatteryAdPlacements : AbstractAdsConstants() {
 
     fun native(screen: String): String? = when {
         screen == S.LANGUAGE -> "emoji_native_language"
-        screen == S.INTRO_1 -> null
-        screen == S.INTRO_2 -> "emoji_native_intro1"
+        screen == S.INTRO_1 -> "emoji_native_intro1"
+        screen == S.INTRO_2 -> null
         screen == S.INTRO_3 -> "emoji_full_native"
         screen == S.INTRO_4 -> "emoji_native_intro3"
         screen == S.INTRO_5 -> null
@@ -34,9 +34,11 @@ object BatteryAdPlacements : AbstractAdsConstants() {
 
     fun banner(screen: String): String? = null // No production banner units supplied.
 
+    fun isCollapsible(screen: String): Boolean = native(screen)?.startsWith("emoji_native_collab_") == true
+
     fun nextNativeScreens(screen: String): List<String> = when (screen) {
-        S.LANGUAGE -> listOf(S.INTRO_2)
-        S.INTRO_1 -> listOf(S.INTRO_2, S.INTRO_3, S.INTRO_4, S.HOME, S.PET, S.CUSTOMIZE, S.SETTINGS, S.STATUS_BAR, S.NOTCH, S.BATTERY_TROLL, S.ADD_STICKER, S.BATTERY_STYLE_PREVIEW)
+        S.LANGUAGE -> listOf(S.INTRO_1)
+        S.INTRO_1 -> listOf(S.INTRO_3, S.INTRO_4, S.HOME, S.PET, S.CUSTOMIZE, S.SETTINGS, S.STATUS_BAR, S.NOTCH, S.BATTERY_TROLL, S.ADD_STICKER, S.BATTERY_STYLE_PREVIEW)
         S.INTRO_2 -> listOf(S.INTRO_3, S.INTRO_4)
         S.INTRO_3 -> listOf(S.INTRO_4)
         S.INTRO_4, S.INTRO_5 -> listOf(S.HOME)

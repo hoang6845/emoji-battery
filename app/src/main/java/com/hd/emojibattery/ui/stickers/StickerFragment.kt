@@ -39,9 +39,8 @@ open class StickerFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
     private var draftStickers = org.json.JSONArray()
     private var pendingSticker: org.json.JSONObject? = null
     private var applyJob: kotlinx.coroutines.Job? = null
+    private var previewRetryJob: kotlinx.coroutines.Job? = null
     private var searchItems = emptyMap<String, Pair<String, com.hd.emojibattery.ui.common.CatalogEntry>>()
-    override fun hasUnsavedChanges(): Boolean = isEditor() &&
-        (pendingSticker != null || draftStickers.toString() != prefs.getString("applied_stickers", "[]"))
     private fun isEditor() = screen in setOf(ScreenIds.ADD_STICKER, ScreenIds.ADD_STICKER_STATE_2,
         ScreenIds.STICKER_EDIT, ScreenIds.STICKER_DETAIL, ScreenIds.STICKER_EXIT)
 
@@ -71,7 +70,7 @@ open class StickerFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
 
     private fun exitEditor() {
         dismissTutorial()
-        if (hasUnsavedChanges()) showDiscardChanges { finishFeature() } else finishFeature()
+        finishFeature()
     }
 
     private fun touchesEditorAction(event: android.view.MotionEvent): Boolean {
@@ -330,11 +329,10 @@ open class StickerFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
                 this, androidx.core.view.accessibility.AccessibilityNodeInfoCompat.ACTION_CLICK
             )
         }
-        if (screen == ScreenIds.STICKER_EXIT && (com.hd.emojibattery.BuildConfig.UI_TEST_MODE || hasUnsavedChanges())) showDiscardChanges { finishFeature() }
         if (screen == ScreenIds.SORT) {
             val themeCategories = com.hd.emojibattery.runtime.CatalogGroups.names(catalog().collection("themes"), "themes")
             androidx.appcompat.app.AlertDialog.Builder(requireContext())
-                .setTitle("Choose category").setItems(themeCategories.toTypedArray()) { _, index ->
+                .setTitle("Choose category").setItems(themeCategories.map { com.hd.emojibattery.ui.common.categoryDisplayName(it) }.toTypedArray()) { _, index ->
                     prefs.edit().putString("home_category", themeCategories[index]).apply(); navigate(ScreenIds.HOME)
                 }.show().also { trackDialog(it) }
         }
@@ -481,13 +479,54 @@ open class StickerFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
     }
 
     private fun configureCatalogScrolling(grid: androidx.recyclerview.widget.RecyclerView) {
+        if (isEditor()) {
+            // Give the catalog every remaining pixel above the anchored Apply action.
+            val content = binding.featureContent
+            val scroll = binding.featureScroll
+            val host = scroll.parent as androidx.constraintlayout.widget.ConstraintLayout
+            if (content.parent !== host) {
+                (content.parent as? android.view.ViewGroup)?.removeView(content)
+                host.addView(content, host.indexOfChild(scroll),
+                    androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(0, 0).apply {
+                        topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                        bottomToTop = R.id.feature_footer
+                        startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                        endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                    })
+            }
+            scroll.isVisible = false
+            content.minimumHeight = 0
+            content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, 0)
+            val panel = view<android.widget.LinearLayout>(R.id.feature_stickers)
+            panel.layoutParams = android.widget.LinearLayout.LayoutParams(-1, 0, 1f)
+            val gallery = view<View>(R.id.sticker_gallery)
+            if (panel.findViewById<View>(R.id.sticker_landscape_gallery_scroll) != null) {
+                gallery.layoutParams = android.widget.FrameLayout.LayoutParams(-1, -2)
+                grid.layoutParams = android.widget.LinearLayout.LayoutParams(-1, dp(220))
+                grid.isNestedScrollingEnabled = true
+            } else {
+                gallery.layoutParams = android.widget.LinearLayout.LayoutParams(-1, 0, 1f)
+                grid.layoutParams = android.widget.LinearLayout.LayoutParams(-1, 0, 1f)
+                grid.isNestedScrollingEnabled = false
+            }
+            grid.setHasFixedSize(true)
+            attachPreviewLayer()
+            installPreviewGestures()
+            return
+        }
         // The catalog is the only vertical scroll surface, as in the reference app.
         val content = binding.featureContent
         val scroll = binding.featureScroll
-        val host = scroll.parent as android.widget.FrameLayout
+        val host = scroll.parent as androidx.constraintlayout.widget.ConstraintLayout
         if (content.parent === scroll) {
             scroll.removeView(content)
-            host.addView(content, host.indexOfChild(scroll), android.widget.FrameLayout.LayoutParams(-1, -1))
+            val params = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(0, 0).apply {
+                topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+            }
+            host.addView(content, host.indexOfChild(scroll), params)
         }
         scroll.isVisible = false
         content.setPadding(content.paddingLeft, content.paddingTop, content.paddingRight, 0)
@@ -508,7 +547,8 @@ open class StickerFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
         grid.setHasFixedSize(true)
         fun reserveFooter() {
             if (_binding == null) return
-            val params = content.layoutParams as android.widget.FrameLayout.LayoutParams
+            if (content.parent !== host) return
+            val params = content.layoutParams as androidx.constraintlayout.widget.ConstraintLayout.LayoutParams
             val inset = if (binding.featureFooter.isVisible) binding.featureFooter.height else 0
             if (params.bottomMargin != inset) {
                 params.bottomMargin = inset
@@ -749,16 +789,38 @@ open class StickerFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
         syncCommittedPreview(previewId)
         val url = com.hd.emojibattery.runtime.AppliedContent.url(item)
         if (url != canvas.tag) {
+            previewRetryJob?.cancel()
             (canvas.drawable as? android.graphics.drawable.Animatable)?.stop()
             canvas.tag = null
             canvas.setImageDrawable(null)
         }
-        if (!com.hd.emojibattery.BuildConfig.UI_TEST_MODE && url.isNotBlank() && canvas.tag != url) com.hd.emojibattery.runtime.MediaAssets.load(canvas, url) { loaded ->
-            if (!loaded && isAdded && _binding != null && previewId != null) {
+        if (!com.hd.emojibattery.BuildConfig.UI_TEST_MODE && url.isNotBlank() && canvas.tag != url) {
+            loadPreview(canvas, url)
+        }
+        updatePreviewTransform(item)
+    }
+
+    private fun loadPreview(canvas: android.widget.ImageView, url: String, attempt: Int = 0) {
+        com.hd.emojibattery.runtime.MediaAssets.load(canvas, url) { loaded ->
+            if (loaded) return@load
+            // A failed request must not mark this URL as successfully displayed.
+            canvas.tag = null
+            if (!isAdded || _binding == null || previewId == null) return@load
+            if (attempt < 2) {
+                previewRetryJob?.cancel()
+                previewRetryJob = viewLifecycleOwner.lifecycleScope.launch {
+                    kotlinx.coroutines.delay(750L * (attempt + 1))
+                    if (_binding != null && previewId != null &&
+                        previewView<android.widget.ImageView>(R.id.sticker_canvas) === canvas &&
+                        com.hd.emojibattery.runtime.AppliedContent.url(selectedSticker(previewId!!)) == url &&
+                        canvas.tag == null) {
+                        loadPreview(canvas, url, attempt + 1)
+                    }
+                }
+            } else {
                 toast("Could not load sticker. Check your connection and try again.")
             }
         }
-        updatePreviewTransform(item)
     }
 
     private fun syncCommittedPreview(id: String?) {
@@ -1110,7 +1172,7 @@ open class StickerFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
     override fun onResume() {
         super.onResume()
         previewOverlay?.isVisible = true
-        if (_binding != null && isEditor()) syncCommittedPreview(previewId)
+        if (_binding != null && isEditor()) renderPreview()
     }
 
     override fun onStop() {
@@ -1127,6 +1189,8 @@ open class StickerFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
         removePreviewPreDrawListener = null
         applyJob?.cancel()
         applyJob = null
+        previewRetryJob?.cancel()
+        previewRetryJob = null
         returningSelection = false
         adjustmentDialog?.dismiss()
         _binding?.root?.findViewById<EditText>(R.id.sticker_search)?.removeTextChangedListener(watcher)

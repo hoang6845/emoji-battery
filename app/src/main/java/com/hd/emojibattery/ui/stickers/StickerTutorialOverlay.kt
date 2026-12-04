@@ -81,7 +81,12 @@ internal class StickerTutorialOverlay(context: Context) : FrameLayout(context) {
             val left = (position[0] - origin[0]).toFloat()
             val top = (position[1] - origin[1]).toFloat()
             spotlight.op(Path().apply {
-                addRect(left, top, left + control.width, top + control.height, Path.Direction.CW)
+                addRoundRect(
+                    RectF(left - dp(3), top - dp(3), left + control.width + dp(3), top + control.height + dp(3)),
+                    dp(18).toFloat(),
+                    dp(18).toFloat(),
+                    Path.Direction.CW
+                )
             }, Path.Op.UNION)
         }
         val path = Path().apply {

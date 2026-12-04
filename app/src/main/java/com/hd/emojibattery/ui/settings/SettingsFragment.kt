@@ -71,7 +71,7 @@ open class SettingsFragment<VM : SettingsViewModel> : BaseFeatureFragment<VM>() 
             panel.findViewById<android.widget.TextView>(R.id.help_select_app).text = android.text.Html.fromHtml(
                 getString(R.string.help_select_app_description, android.text.TextUtils.htmlEncode(appName)), android.text.Html.FROM_HTML_MODE_LEGACY)
             panel.findViewById<android.widget.TextView>(R.id.help_enable_service).text = android.text.Html.fromHtml(
-                "Turn on the  <font color='#2CA1DB'>Accessibility Service</font>", android.text.Html.FROM_HTML_MODE_LEGACY)
+                getString(R.string.settings_turn_on_the_accessibility_service), android.text.Html.FROM_HTML_MODE_LEGACY)
         }
         updateLanguageLabel()
         (panel.findViewById<View>(R.id.settings_enable).parent as View).isVisible = settingsHome
@@ -102,10 +102,10 @@ open class SettingsFragment<VM : SettingsViewModel> : BaseFeatureFragment<VM>() 
         panel.findViewById<View>(R.id.feedback_done).setOnClickListener { (requireActivity() as com.hd.emojibattery.MainActivity).openScreen(ScreenIds.SETTINGS, false) }
         panel.findViewById<View>(R.id.restricted_open).setOnClickListener { showRestrictedSheet() }
         listOf(
-            R.id.feedback_reason_issue to "Something is not working",
-            R.id.feedback_reason_suggestion to "I have a suggestion",
-            R.id.feedback_reason_help to "I need help",
-            R.id.feedback_reason_other to "Other"
+            R.id.feedback_reason_issue to getString(R.string.settings_something_is_not_working),
+            R.id.feedback_reason_suggestion to getString(R.string.settings_i_have_a_suggestion),
+            R.id.feedback_reason_help to getString(R.string.settings_i_need_help),
+            R.id.feedback_reason_other to getString(R.string.settings_other)
         ).forEach { (id, reason) -> panel.findViewById<View>(id).setOnClickListener { sendFeedback(reason) } }
         if (languagePage) setupLanguagePage(panel)
         panel.findViewById<android.widget.TextView>(R.id.settings_version).text = "Emoji Battery  •  ${requireContext().packageManager.getPackageInfo(requireContext().packageName, 0).versionName}"
@@ -154,8 +154,8 @@ open class SettingsFragment<VM : SettingsViewModel> : BaseFeatureFragment<VM>() 
         if (com.hd.emojibattery.BuildConfig.UI_TEST_MODE) { navigate(ScreenIds.FEEDBACK_SENT); return true }
         val mail = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:support@emojibattery.app"))
             .putExtra(Intent.EXTRA_SUBJECT, "Emoji Battery feedback: $reason")
-        if (runCatching { startActivity(Intent.createChooser(mail, "Send feedback")) }.isFailure) {
-            toast("Unable to open an email app. Your feedback selection has been kept.")
+        if (runCatching { startActivity(Intent.createChooser(mail, getString(R.string.settings_send_feedback))) }.isFailure) {
+            toast(getString(R.string.settings_unable_to_open_an_email_app_your_feedback_selection_has_been_kept))
             return false
         }
         navigate(ScreenIds.FEEDBACK_SENT)
@@ -168,9 +168,9 @@ open class SettingsFragment<VM : SettingsViewModel> : BaseFeatureFragment<VM>() 
         } else {
             catalog().snapshot().optJSONObject("links")?.optString(key).orEmpty()
         }
-        if (url.isBlank()) { toast("This link will be added with the remote content update."); return }
+        if (url.isBlank()) { toast(getString(R.string.settings_this_link_will_be_added_with_the_remote_content_update)); return }
         runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
-            .onFailure { toast("Unable to open link") }
+            .onFailure { toast(getString(R.string.settings_unable_to_open_link)) }
     }
 
     private fun showFeedbackDialog() {
@@ -186,7 +186,7 @@ open class SettingsFragment<VM : SettingsViewModel> : BaseFeatureFragment<VM>() 
         content.findViewById<View>(R.id.feedback_send).setOnClickListener {
             val selected = listOf(R.id.feedback_choice_0, R.id.feedback_choice_1, R.id.feedback_choice_2, R.id.feedback_choice_3, R.id.feedback_choice_4, R.id.feedback_choice_5, R.id.feedback_choice_6)
                 .map { content.findViewById<android.widget.CheckBox>(it) }.filter { it.isChecked }.map { it.text.toString() }
-            if (selected.isEmpty()) toast("Choose a reason") else if (sendFeedback(selected.joinToString(", "))) {
+            if (selected.isEmpty()) toast(getString(R.string.settings_choose_a_reason)) else if (sendFeedback(selected.joinToString(", "))) {
                 handedOff = true
                 dialog.dismiss()
             }

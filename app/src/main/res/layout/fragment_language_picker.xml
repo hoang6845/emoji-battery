@@ -2,7 +2,7 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_screen_gradient"
+    android:background="@android:color/transparent"
     android:orientation="vertical">
 
     <LinearLayout
@@ -31,15 +31,14 @@
             android:textSize="22sp"
             android:textStyle="bold" />
 
-        <TextView
+        <ImageView
             android:id="@+id/language_continue"
             android:layout_width="48dp"
             android:layout_height="48dp"
+            android:background="@null"
             android:contentDescription="Confirm language"
-            android:gravity="center"
-            android:text="✓"
-            android:textColor="#897CE7"
-            android:textSize="26sp" />
+            android:padding="4dp"
+            android:src="@drawable/ic_language_done" />
     </LinearLayout>
 
     <androidx.core.widget.NestedScrollView
@@ -62,8 +61,8 @@
             <RadioButton
                 android:id="@+id/language_choice_0"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -73,13 +72,13 @@
                 android:text="🇪🇸   Español"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_1"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -89,13 +88,13 @@
                 android:text="🇺🇸   English"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_2"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -105,13 +104,13 @@
                 android:text="🇵🇹   Português"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_3"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -121,13 +120,13 @@
                 android:text="🇻🇳   Tiếng Việt"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_4"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -137,13 +136,13 @@
                 android:text="🇯🇵   日本"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_5"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -153,13 +152,13 @@
                 android:text="🇨🇳   中国"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_6"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -169,13 +168,13 @@
                 android:text="🇩🇪   Deutsche"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_7"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -185,13 +184,13 @@
                 android:text="🇮🇩   Indonesia"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_8"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -201,13 +200,13 @@
                 android:text="🇷🇺   Российская Федерация"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_9"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -217,13 +216,13 @@
                 android:text="🇫🇷   Français"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_10"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -233,13 +232,13 @@
                 android:text="🇹🇭   ไทย"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_11"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -249,13 +248,13 @@
                 android:text="🇰🇷   한국어"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_12"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -265,13 +264,13 @@
                 android:text="🇦🇪   العربية"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_13"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -281,13 +280,13 @@
                 android:text="🇮🇳   हिन्दी"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_14"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -297,13 +296,13 @@
                 android:text="🇵🇱   Polska"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
 
             <RadioButton
                 android:id="@+id/language_choice_15"
                 android:layout_width="match_parent"
-                android:layout_height="72dp"
-                android:layout_marginBottom="14dp"
+                android:layout_height="52dp"
+                android:layout_marginBottom="8dp"
                 android:background="@drawable/bg_language_row"
                 android:buttonTint="#A27CFF"
                 android:elevation="3dp"
@@ -313,7 +312,7 @@
                 android:text="🇲🇾   Malaysia"
                 android:textColor="#252538"
                 android:textDirection="locale"
-                android:textSize="20sp" />
+                android:textSize="18sp" />
         </RadioGroup>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

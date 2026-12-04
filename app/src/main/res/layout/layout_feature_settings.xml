@@ -15,7 +15,7 @@
             android:id="@+id/settings_top_actions"
             android:layout_width="match_parent"
             android:layout_height="44dp"
-            android:layout_marginTop="3dp"
+            android:layout_marginTop="7dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
@@ -50,7 +50,7 @@
                 android:layout_marginStart="7dp"
                 android:background="@drawable/bg_plan"
                 android:gravity="center"
-                android:contentDescription="Premium"
+                android:contentDescription="@string/settings_premium"
                 android:scaleType="centerInside"
                 android:src="@drawable/figma_pet_crown"
                 android:visibility="gone" />
@@ -71,7 +71,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Enable Emoji Battery to begin"
+                android:text="@string/settings_enable_emoji_battery_to_begin"
                 android:textColor="#27205F"
                 android:textSize="14sp" />
 
@@ -81,7 +81,7 @@
                 android:layout_height="39dp"
                 android:background="@drawable/bg_primary_button"
                 android:gravity="center"
-                android:text="Start"
+                android:text="@string/settings_start"
                 android:textColor="#FFFFFF" />
 
             <androidx.appcompat.widget.SwitchCompat
@@ -124,7 +124,7 @@
                 android:id="@+id/settings_customize"
                 style="@style/FeatureAction"
                 android:visibility="gone"
-                android:text="Customize" />
+                android:text="@string/settings_customize" />
 
             <TextView
                 android:id="@+id/settings_how_to"
@@ -149,7 +149,7 @@
                     android:layout_weight="1"
                     android:fontFamily="@font/nunito_family"
                     android:includeFontPadding="false"
-                    android:text="Language"
+                    android:text="@string/settings_language"
                     android:textColor="#27205F"
                     android:textFontWeight="600"
                     android:textSize="15sp" />
@@ -194,7 +194,7 @@
                     android:layout_weight="1"
                     android:fontFamily="@font/nunito_family"
                     android:includeFontPadding="false"
-                    android:text="Restricted Apps"
+                    android:text="@string/settings_restricted_apps"
                     android:textColor="#27205F"
                     android:textFontWeight="600"
                     android:textSize="15sp" />
@@ -228,7 +228,7 @@
                     android:layout_weight="1"
                     android:fontFamily="@font/nunito_family"
                     android:includeFontPadding="false"
-                    android:text="Send Feedback"
+                    android:text="@string/settings_send_feedback"
                     android:textColor="#27205F"
                     android:textFontWeight="600"
                     android:textSize="15sp" />
@@ -280,7 +280,7 @@
                     android:layout_weight="1"
                     android:fontFamily="@font/nunito_family"
                     android:includeFontPadding="false"
-                    android:text="Privacy Policy"
+                    android:text="@string/settings_privacy_policy"
                     android:textColor="#27205F"
                     android:textFontWeight="600"
                     android:textSize="15sp" />
@@ -314,7 +314,7 @@
                     android:layout_weight="1"
                     android:fontFamily="@font/nunito_family"
                     android:includeFontPadding="false"
-                    android:text="DMCA Notice"
+                    android:text="@string/settings_dmca_notice"
                     android:textColor="#27205F"
                     android:textFontWeight="600"
                     android:textSize="15sp" />
@@ -365,7 +365,7 @@
             android:layout_height="48dp"
             android:layout_marginBottom="12dp"
             android:background="@drawable/bg_plan"
-            android:hint="Search language"
+            android:hint="@string/settings_search_language"
             android:paddingHorizontal="16dp"
             android:singleLine="true"
             android:textColor="#30255F"
@@ -513,7 +513,7 @@
                     android:layout_height="29dp"
                     android:background="@drawable/bg_primary_button"
                     android:gravity="center"
-                    android:text="Step 1"
+                    android:text="@string/settings_step_1"
                     android:textColor="#FFFFFF"
                     android:textSize="14sp" />
 
@@ -528,7 +528,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:fontFamily="@font/nunito_bold"
-                        android:text="Open Downloaded Apps"
+                        android:text="@string/settings_open_downloaded_apps"
                         android:textColor="#27205F"
                         android:textSize="16sp" />
 
@@ -536,14 +536,14 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="In the Accessibility settings, tap"
+                        android:text="@string/settings_in_the_accessibility_settings_tap"
                         android:textColor="#9E9E9E"
                         android:textSize="14sp" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="“Downloaded Apps”"
+                        android:text="@string/settings_downloaded_apps"
                         android:textColor="#2CA1DB"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -579,7 +579,7 @@
                     android:layout_height="29dp"
                     android:background="@drawable/bg_primary_button"
                     android:gravity="center"
-                    android:text="Step 2"
+                    android:text="@string/settings_step_2"
                     android:textColor="#FFFFFF"
                     android:textSize="14sp" />
 
@@ -611,7 +611,7 @@
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="from the list"
+                        android:text="@string/settings_from_the_list"
                         android:textColor="#9E9E9E"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -647,7 +647,7 @@
                     android:layout_height="29dp"
                     android:background="@drawable/bg_primary_button"
                     android:gravity="center"
-                    android:text="Step 3"
+                    android:text="@string/settings_step_3"
                     android:textColor="#FFFFFF"
                     android:textSize="14sp" />
 
@@ -662,7 +662,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:fontFamily="@font/nunito_bold"
-                        android:text="Turn On Accessibility"
+                        android:text="@string/settings_turn_on_accessibility"
                         android:textColor="#27205F"
                         android:textSize="16sp" />
 
@@ -671,14 +671,14 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:text="Turn on the Accessibility Service"
+                        android:text="@string/settings_turn_on_the_accessibility_service"
                         android:textColor="#9E9E9E"
                         android:textSize="14sp" />
 
                     <TextView
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:text="for the app"
+                        android:text="@string/settings_for_the_app"
                         android:textColor="#9E9E9E"
                         android:textSize="14sp" />
                 </LinearLayout>
@@ -696,7 +696,7 @@
         <TextView
             android:id="@+id/help_home"
             style="@style/FeaturePrimary"
-            android:text="Go to Settings" />
+            android:text="@string/settings_go_to_settings" />
     </LinearLayout>
 
     <LinearLayout
@@ -710,7 +710,7 @@
             android:layout_width="match_parent"
             android:layout_height="54dp"
             android:gravity="center_vertical"
-            android:text="What can we improve?"
+            android:text="@string/settings_what_can_we_improve"
             android:textColor="#30255F"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -718,28 +718,28 @@
         <TextView
             android:id="@+id/feedback_reason_issue"
             style="@style/FeatureAction"
-            android:text="Something is not working   ›" />
+            android:text="@string/settings_something_is_not_working" />
 
         <TextView
             android:id="@+id/feedback_reason_suggestion"
             style="@style/FeatureAction"
-            android:text="I have a suggestion   ›" />
+            android:text="@string/settings_i_have_a_suggestion" />
 
         <TextView
             android:id="@+id/feedback_reason_help"
             style="@style/FeatureAction"
-            android:text="I need help   ›" />
+            android:text="@string/settings_i_need_help" />
 
         <TextView
             android:id="@+id/feedback_reason_other"
             style="@style/FeatureAction"
-            android:text="Other   ›" />
+            android:text="@string/settings_other" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="52dp"
             android:gravity="center"
-            android:text="Your feedback helps us improve"
+            android:text="@string/settings_your_feedback_helps_us_improve"
             android:textColor="#897CE7"
             android:textSize="14sp" />
     </LinearLayout>
@@ -762,7 +762,7 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:gravity="center"
-            android:text="Thank you for your feedback!"
+            android:text="@string/settings_thank_you_for_your_feedback"
             android:textColor="#30255F"
             android:textSize="18sp"
             android:textStyle="bold" />
@@ -770,7 +770,7 @@
         <TextView
             android:id="@+id/feedback_done"
             style="@style/FeaturePrimary"
-            android:text="Done" />
+            android:text="@string/settings_done" />
     </LinearLayout>
 
     <LinearLayout
@@ -785,13 +785,13 @@
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Choose apps that should not be affected by battery restrictions."
+            android:text="@string/settings_choose_apps_that_should_not_be_affected_by_battery_restrictions"
             android:textColor="#5C5680"
             android:textSize="15sp" />
 
         <TextView
             android:id="@+id/restricted_open"
             style="@style/FeaturePrimary"
-            android:text="Open battery settings" />
+            android:text="@string/settings_open_battery_settings" />
     </LinearLayout>
 </LinearLayout>

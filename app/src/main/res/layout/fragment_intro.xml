@@ -8,8 +8,10 @@
         android:id="@+id/image_intro"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:src="@drawable/intro_figma_1"
+        android:scaleType="fitXY"
         android:contentDescription="@string/intro_art"
-        android:scaleType="fitCenter" />
+    />
 
     <View
         android:id="@+id/intro_art_fade"
@@ -52,13 +54,13 @@
             android:fontFamily="@font/nunito_medium"
             android:includeFontPadding="false"
             android:textColor="#27205F"
-            android:textSize="13sp" />
+            android:layout_marginBottom="@dimen/_4sdp"
+            android:textSize="11sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginHorizontal="20dp"
-            android:layout_marginTop="6dp"
             android:gravity="center_vertical"
             android:orientation="horizontal">
 

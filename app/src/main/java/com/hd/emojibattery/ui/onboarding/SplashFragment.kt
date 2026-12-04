@@ -36,8 +36,8 @@ open class SplashFragment<VM : SplashViewModel> : BaseFragment<FragmentSplashBin
                         startedAds = true
                         handler.removeCallbacks(offlineFallback)
                         val returning = requireContext().getSharedPreferences("emoji_battery", 0).getBoolean("intro_complete", false)
-                        host.batteryAds.prepare(if (returning) ScreenIds.HOME else ScreenIds.LANGUAGE)
                         host.batteryAds.awaitSplash(this@SplashFragment, returning, ::continueToFirstScreen)
+                        host.batteryAds.prepare(if (returning) ScreenIds.HOME else ScreenIds.LANGUAGE)
                     }
                 }
             }
@@ -50,7 +50,7 @@ open class SplashFragment<VM : SplashViewModel> : BaseFragment<FragmentSplashBin
         navigated = true
         handler.removeCallbacks(offlineFallback)
         val returning = requireContext().getSharedPreferences("emoji_battery", 0).getBoolean("intro_complete", false)
-        (requireActivity() as MainActivity).openScreen(if (returning) { if (tpt.dev.monetization.common.premium.PremiumManager.INSTANCE.isSubscribed()) ScreenIds.HOME else ScreenIds.PAYWALL } else ScreenIds.LANGUAGE, false)
+        (requireActivity() as MainActivity).openScreen(if (returning) IapConfig.screenAfterOnboarding() else ScreenIds.LANGUAGE, false)
     }
     override fun onDestroyView() {
         navigated = true

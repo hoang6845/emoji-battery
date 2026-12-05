@@ -197,9 +197,9 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
             pet?.let { com.hd.emojibattery.runtime.MediaAssets.background(panel.findViewById(R.id.pet_detail_emoji), com.hd.emojibattery.runtime.PetMedia.frames(it, "walk", 100).firstOrNull().orEmpty()) }
         }
         panel.findViewById<View>(R.id.pet_detail_title).let { (it as android.widget.TextView).text = when (screen) { ScreenIds.PET_RATING -> "Enjoying your new pet?"; else -> arguments?.getString("pet_name") ?: prefs.getString("pet_name", "Your pet is ready") } }
-        panel.findViewById<View>(R.id.pet_position).isVisible = basePet || detail
-        panel.findViewById<View>(R.id.pet_motion).isVisible = basePet || detail
-        panel.findViewById<View>(R.id.pet_settings_title).isVisible = basePet || detail
+        panel.findViewById<View>(R.id.pet_position).isVisible = detail
+        panel.findViewById<View>(R.id.pet_motion).isVisible = detail
+        panel.findViewById<View>(R.id.pet_settings_title).isVisible = detail
         panel.findViewById<View>(R.id.pet_apply).isVisible = false
         panel.findViewById<androidx.appcompat.widget.SwitchCompat>(R.id.pet_enabled).apply {
             isVisible = (basePet || choosingPet || detail) && (requireActivity() as com.hd.emojibattery.MainActivity).hasOverlayPermissions()
@@ -302,7 +302,7 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
             .also { it.submit(categories, prefs.getString("pet_category", categories.firstOrNull().orEmpty()).takeIf { it in categories } ?: categories.firstOrNull().orEmpty()) }
         if (cat.adapter !== categoryAdapter) cat.adapter = categoryAdapter
         val grid = panel.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.pet_grid)
-        if (choosingPet) configureBrowseViewport(panel, grid)
+        if (browse) configureBrowseViewport(panel, grid)
         if (grid.layoutManager == null) grid.layoutManager = GridLayoutManager(requireContext(), 3)
         adapter = ((grid.adapter as? CatalogAdapter) ?: CatalogAdapter(nativeAdInterval = 9, petStyle = true, selection = if (choosingPet) ({ pendingPetId }) else null, onSelected = { item ->
             if (choosingPet) {
@@ -417,9 +417,12 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
             val host = scroll.parent as android.view.ViewGroup
             scroll.removeView(content)
             host.addView(content, host.indexOfChild(scroll) + 1,
-                android.widget.FrameLayout.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+                androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(0, 0).apply {
+                    topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                    bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                    startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                    endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
+                })
         }
         scroll.isVisible = false
         content.setPaddingRelative(content.paddingStart, content.paddingTop, content.paddingEnd, 0)

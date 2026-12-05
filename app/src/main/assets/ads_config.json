@@ -391,7 +391,7 @@
       "unit": "native_medium_gesture",
       "enable": true,
       "native_config": {
-        "layout_res": "battery_native_medium",
+        "layout_res": "battery_native_gesture_medium",
         "should_reload": true
       }
     }

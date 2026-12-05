@@ -495,6 +495,9 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
         if (gesture) {
             binding.featureToolbar.isVisible = true
             binding.featureTitle.text = "Gesture"
+            binding.featureContent.setPadding(binding.featureContent.paddingLeft,
+                (4 * resources.displayMetrics.density).toInt(), binding.featureContent.paddingRight,
+                binding.featureContent.paddingBottom)
         }
         panel.findViewById<View>(R.id.customize_dashboard).isVisible = !gesture && !notch && !troll
         val dashboardActions = !gesture && !notch && !troll

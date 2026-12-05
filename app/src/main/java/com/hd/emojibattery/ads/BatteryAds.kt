@@ -108,7 +108,8 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
             ads.preloadNativeManagement.load(activity, "native_medium_gesture")
         }
         BatteryAdPlacements.native(screen)?.let { key ->
-            if (key !in oneShotConsumed && prepared.add(key)) {
+            // Gesture already preloads above on every preparation, including revisits.
+            if (key != "native_medium_gesture" && key !in oneShotConsumed && prepared.add(key)) {
                 ads.preloadNativeManagement.load(activity, key)
             }
         }
@@ -436,7 +437,9 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
                         ownedAd = ad
                         ads.preloadNativeManagement.markShowing(nativeKey)
                         val view = loadingIntroView ?: ViewNativeAd(activity)
-                        val layout = ads.resolveNativeLayoutRes(activity, nativeKey)
+                        val layout = if (nativeKey == "native_medium_gesture")
+                            tpt.dev.monetization.R.layout.battery_native_gesture_medium
+                            else ads.resolveNativeLayoutRes(activity, nativeKey)
                         if (collapsible) {
                             val expanded = com.hd.emojibattery.ui.navigation.ScreenRouter.isPet(screen) ||
                                 lastCollapseExpansion == Long.MIN_VALUE ||
@@ -538,9 +541,9 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
         var attached = false
         val key = placement
         // Use one resolved layout for both the skeleton and the creative.
-        val layout = ads.resolveNativeLayoutRes(activity, key).takeIf { it != 0 }
-            ?: if (key == "native_medium_gesture") tpt.dev.monetization.R.layout.battery_native_medium
-            else tpt.dev.monetization.R.layout.battery_native_list
+        val layout = if (key == "native_medium_gesture") tpt.dev.monetization.R.layout.battery_native_gesture_medium
+            else ads.resolveNativeLayoutRes(activity, key).takeIf { it != 0 }
+                ?: tpt.dev.monetization.R.layout.battery_native_list
         var callback: ((NativeAd?) -> Unit)? = null
         // Prepare the skeleton before the sheet's first measurement.
         val reservedHost = if (reserveNativeSpace) dialog.findViewById<FrameLayout>(R.id.discard_native_host) else null

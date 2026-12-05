@@ -22,6 +22,7 @@ object BatteryAdPlacements : AbstractAdsConstants() {
         ScreenRouter.isPet(screen) -> "emoji_native_collab_pet_on_screen"
         ScreenRouter.isMainTab(screen) || screen == S.THEME_CATEGORY -> "emoji_native_collab_home"
         screen == S.SETTINGS -> "emoji_native_all"
+        screen in setOf(S.GESTURE, S.GESTURE_STATE_2, S.GESTURE_ACTION, S.GESTURE_ACTION_STATE_2) -> "native_medium_gesture"
         screen == S.NOTCH || screen == S.NOTCH_EXIT -> "emoji_native_collab_notch"
         screen == S.BATTERY_TROLL || screen == S.BATTERY_TROLL_SETUP || screen == S.TROLL_SETUP_2 || screen == S.TROLL_PERCENT -> "emoji_native_collab_battery_troll"
         screen == S.BATTERY_STYLE_PREVIEW || screen == S.BATTERY_PREVIEW || screen == S.CHARGE_PREVIEW -> "emoji_native_preview"

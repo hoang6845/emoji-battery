@@ -240,8 +240,9 @@ class MainActivity : AppCompatActivity() {
         val screen = supportFragmentManager.findFragmentById(R.id.main_container)
             ?.arguments?.getString("screen_id")
         val isIntro = screen in setOf(ScreenIds.INTRO_1, ScreenIds.INTRO_2, ScreenIds.INTRO_3, ScreenIds.INTRO_4, ScreenIds.INTRO_5)
+        val isFavorite = screen in setOf(ScreenIds.FAVORITES, ScreenIds.FAVORITES_STATE_2, ScreenIds.FAVORITES_DELETE)
         val safeInsets = insets.getInsets(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout())
-        view.setPadding(safeInsets.left, if (isIntro) 0 else safeInsets.top, safeInsets.right, 0)
+        view.setPadding(safeInsets.left, if (isIntro || isFavorite) 0 else safeInsets.top, safeInsets.right, 0)
     }
 
     private fun updateChrome() {

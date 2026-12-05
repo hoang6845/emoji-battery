@@ -122,6 +122,30 @@ open class LibraryFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
         }, FrameLayout.LayoutParams(px(44),px(44),Gravity.TOP or Gravity.END).apply { rightMargin=px(16); topMargin=px(22) })
         header.addView(label("Favorite",24f).apply { gravity=Gravity.START; setTypeface(typeface, android.graphics.Typeface.BOLD) }, FrameLayout.LayoutParams(-2,px(33)).apply { leftMargin=px(23);topMargin=px(84) })
         header.addView(label("All your picks in one place").apply { gravity=Gravity.START or Gravity.CENTER_VERTICAL }, FrameLayout.LayoutParams(-2,px(42)).apply { leftMargin=px(23);topMargin=px(110) })
+        // Extend the artwork into the status bar while keeping header controls safe.
+        // The Activity omits its top inset only for this Favourite screen family.
+        val headerTopMargins = (1 until header.childCount).associateWith {
+            (header.getChildAt(it).layoutParams as FrameLayout.LayoutParams).topMargin
+        }
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(header) { _, insets ->
+            val top = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.statusBars() or
+                androidx.core.view.WindowInsetsCompat.Type.displayCutout()).top
+            val height = px(219) + top
+            if (header.layoutParams.height != height) {
+                header.layoutParams = header.layoutParams.apply { this.height = height }
+            }
+            headerTopMargins.forEach { (index, margin) ->
+                header.getChildAt(index).apply {
+                    val params = layoutParams as FrameLayout.LayoutParams
+                    if (params.topMargin != margin + top) {
+                        params.topMargin = margin + top
+                        layoutParams = params
+                    }
+                }
+            }
+            insets
+        }
+        androidx.core.view.ViewCompat.requestApplyInsets(header)
         val tabs = LinearLayout(requireContext())
         root.addView(tabs,LinearLayout.LayoutParams(-1,px(68)))
         listOf("Battery","Emoji","Sticker","Pet").forEachIndexed { index, title ->

@@ -260,7 +260,7 @@ class CatalogAdapter(
         fun bindAccess(item: CatalogEntry) {
             val value = locked(binding.root.context, item)
             boundLocks[item.id] = value
-            binding.catalogLock.visibility = if (value) android.view.View.VISIBLE else android.view.View.GONE
+            binding.catalogLock.visibility = if (value && !petStyle) android.view.View.VISIBLE else android.view.View.GONE
         }
         private fun bindContent(item: CatalogEntry) {
             bindSelection(item)

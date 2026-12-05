@@ -26,6 +26,8 @@ class LanguageActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         LanguagePreference.apply(this)
         super.onCreate(savedInstanceState)
+        @Suppress("DEPRECATION")
+        overridePendingTransition(R.anim.screen_open_enter, R.anim.screen_open_exit)
         setContentView(R.layout.activity_main)
         findViewById<View>(R.id.app_bottom_nav).visibility = View.GONE
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.activity_root)) { view, insets ->
@@ -77,6 +79,12 @@ class LanguageActivity : AppCompatActivity() {
         LanguagePreference.apply(this)
         setResult(RESULT_OK, Intent().putExtra("go_to_intro", fromOnboarding))
         finish()
+    }
+
+    override fun finish() {
+        super.finish()
+        @Suppress("DEPRECATION")
+        overridePendingTransition(R.anim.screen_back_enter, R.anim.screen_back_exit)
     }
 
     override fun onDestroy() {

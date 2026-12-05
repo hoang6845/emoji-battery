@@ -43,6 +43,8 @@ class AppContentRepository private constructor(context: Context) {
         val locked: Map<String, Boolean>
     )
     @Volatile private var itemAccessIndex: ItemAccessIndex? = null
+    private var collectionCacheSource: JSONObject? = null
+    private val collectionJsonCache = mutableMapOf<String, String>()
 
     // Published catalogs are replaced on refresh. Index that instance once instead
     // of copying/serializing the entire catalog for every card's lock badge.
@@ -99,9 +101,26 @@ class AppContentRepository private constructor(context: Context) {
         com.hd.emojibattery.runtime.CatalogGroups.mixCategories(key, it)
     }
 
-    /** Copy only this screen's collection and configured category metadata. */
-    fun collection(key: String): JSONObject {
+    /** Immutable signature shared by binds and loading observers for this published catalog. */
+    @Synchronized fun collectionSignature(key: String): String {
         val source = if (com.hd.emojibattery.BuildConfig.UI_TEST_MODE) PreviewContent.create() else content
+        if (collectionCacheSource !== source) {
+            collectionCacheSource = source
+            collectionJsonCache.clear()
+        }
+        return collectionJsonCache.getOrPut(key) { serializeCollection(source, key) }
+    }
+
+    /** Count without copying/mixing the catalog just to render its loading state. */
+    fun hasItems(key: String): Boolean {
+        val source = if (com.hd.emojibattery.BuildConfig.UI_TEST_MODE) PreviewContent.create() else content
+        return (source.optJSONArray(key)?.length() ?: 0) > 0
+    }
+
+    /** Callers still receive an isolated mutable copy, never the cached catalog. */
+    fun collection(key: String): JSONObject = JSONObject(collectionSignature(key))
+
+    private fun serializeCollection(source: JSONObject, key: String): String {
         val selected = JSONObject()
         (listOf(key) + com.hd.emojibattery.runtime.CatalogGroups.metadataKeys(key)).forEach { field ->
             collectionArray(source, field)?.let { selected.put(field, it) }
@@ -112,7 +131,7 @@ class AppContentRepository private constructor(context: Context) {
                 .filter { it.isNotBlank() }.distinct()
             selected.put("sticker_categories", JSONArray().apply { names.forEach { put(JSONObject().put("name", it)) } })
         }
-        return JSONObject(selected.toString())
+        return selected.toString()
     }
 
     /** Delivers local/cached data immediately, then calls back again if remote content changes. */

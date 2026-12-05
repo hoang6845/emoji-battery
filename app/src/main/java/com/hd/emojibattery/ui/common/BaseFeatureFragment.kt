@@ -49,11 +49,11 @@ abstract class BaseFeatureFragment<VM : BaseViewModel> :
         else -> null
     }
     private fun catalogSignatureValue(): String = if (screen == ScreenIds.SEARCH)
-        listOf("battery_styles", "stickers", "pets").joinToString { catalog().collection(it).toString() }
-        else catalog().collection(catalogKey() ?: "").toString()
+        listOf("battery_styles", "stickers", "pets").joinToString { catalog().collectionSignature(it) }
+        else catalog().collectionSignature(catalogKey() ?: "")
     private fun catalogIsEmpty(): Boolean = if (screen == ScreenIds.SEARCH)
-        listOf("battery_styles", "stickers", "pets").all { (catalog().array(it)?.length() ?: 0) == 0 }
-        else (catalog().array(catalogKey() ?: "")?.length() ?: 0) == 0
+        listOf("battery_styles", "stickers", "pets").none { catalog().hasItems(it) }
+        else !catalog().hasItems(catalogKey() ?: "")
 
     override fun onStart() {
         super.onStart()

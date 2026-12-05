@@ -354,7 +354,7 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
         binding.featureToolbar.setPadding(dp(19), dp(16), dp(19), dp(10))
         binding.featureTitle.textSize = 22f
         binding.featureTitle.setTextColor(0xff27205f.toInt())
-        binding.featureFooter.setBackgroundColor(android.graphics.Color.WHITE)
+        binding.featureFooter.setBackgroundColor(android.graphics.Color.TRANSPARENT)
         binding.featureFooterAction.textSize = 18f
         binding.featureFooterAction.layoutParams.height = dp(57)
         if (trollBackCallback == null) {

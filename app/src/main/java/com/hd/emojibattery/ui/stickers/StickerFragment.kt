@@ -222,7 +222,7 @@ open class StickerFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
         panel.findViewById<View>(R.id.sticker_empty_hint).isVisible = editing && previewId == null
         if (editing) {
             binding.featureContent.setPadding(0, 0, 0, 0)
-            binding.featureFooter.setBackgroundColor(android.graphics.Color.WHITE)
+            binding.featureFooter.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             binding.featureFooter.setPadding(dp(26), dp(6), dp(26), dp(6))
             binding.featureFooterAction.layoutParams.height = dp(52)
             binding.featureFooterAction.textSize = 18f

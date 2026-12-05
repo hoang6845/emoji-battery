@@ -288,7 +288,7 @@ abstract class BaseFeatureFragment<VM : BaseViewModel> :
         val chargingFooter = screen in setOf(ScreenIds.ANIMATION, ScreenIds.WALLPAPER, ScreenIds.CHARGE_SUCCESS)
         binding.featureFooterSecondary.isVisible = chargingFooter
         if (chargingFooter) {
-            binding.featureFooter.setBackgroundColor(android.graphics.Color.WHITE)
+            binding.featureFooter.setBackgroundColor(android.graphics.Color.TRANSPARENT)
             binding.featureFooterSecondary.setOnClickListener {
                 if (com.hd.emojibattery.BuildConfig.UI_TEST_MODE) { navigate(ScreenIds.CHARGE_SUCCESS); return@setOnClickListener }
                 com.hd.emojibattery.runtime.FeatureApply.wallpaper(requireActivity())

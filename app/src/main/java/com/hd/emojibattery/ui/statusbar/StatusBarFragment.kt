@@ -1370,7 +1370,8 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                 override fun onStopTrackingTouch(bar: android.widget.SeekBar?) = Unit
             })
         }
-        panel.findViewById<View>(R.id.status_picker_categories).isVisible = true
+        val showCategories = source != "emotions"
+        panel.findViewById<View>(R.id.status_picker_categories).isVisible = showCategories
         val categories = panel.findViewById<LinearLayout>(R.id.status_picker_category_items)
         categories.removeAllViews()
         val legacyNames = listOf("Naruto", "BTS", "One Piece", "Halloween", "Undertale", "Pokemon", "Mario", "Sonic", "LOL", "Character", "Marvel", "Attach on Titan", "SpongerBob", "Rick & Morty", "Anime Star", "Stitch", "Bleach", "Geshin Impact", "Horror and Creppypasta", "Loopy")
@@ -1380,7 +1381,7 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
         val names = categoryById.values.filter { it.isNotBlank() }.distinct().ifEmpty { legacyNames }
         val selected = prefs.getString("status_picker_category_$source", names.first()) ?: names.first()
         fun showCategory(name: String, alphabetical: Boolean = false) {
-            val matches = values.filter { categoryById[it.id].equals(name, true) }
+            val matches = if (showCategories) values.filter { categoryById[it.id].equals(name, true) } else values
             // Legacy battery sources have no category metadata; retain their available artwork.
             val items = matches.ifEmpty { values }
             (grid.adapter as? CatalogAdapter)?.submit((if (alphabetical) items.sortedBy { it.name.lowercase() } else items).map {

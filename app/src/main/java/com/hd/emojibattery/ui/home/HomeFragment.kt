@@ -100,7 +100,7 @@ open class HomeFragment<VM : HomeViewModel> : BaseFeatureFragment<VM>() {
         }, onFavorite = { item ->
             Favorites.set(prefs, "battery_styles", item.id, !item.favorite)
             itemsAdapter?.updateFavorite(item.id, !item.favorite)
-        }, imagePaddingDp = if (screen == ScreenIds.HOME) 10 else 0)).also { adapter ->
+        }, imagePaddingDp = if (screen == ScreenIds.HOME) 14 else 0)).also { adapter ->
             val allowed =
                 com.hd.emojibattery.runtime.CatalogGroups.ids(content, "battery_styles", chosen)
             val entries = content.optJSONArray("battery_styles")

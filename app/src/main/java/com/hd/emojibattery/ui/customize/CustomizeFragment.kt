@@ -315,11 +315,12 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
             grid.clipToPadding = false
             bindGrid(grid, key) { item ->
                 val artwork = selectedArtwork(item.id)
-                val owner = viewLifecycleOwner
                 (requireActivity() as com.hd.emojibattery.MainActivity).requestEmojiEnable(
                     enableBattery = false,
                     onAccepted = {
-                        if (isAdded && _binding != null && viewLifecycleOwnerLiveData.value === owner &&
+                        // The permission guide can recreate this fragment's view on return.
+                        if (isAdded && _binding != null &&
+                            parentFragmentManager.findFragmentById(R.id.main_container) === this@CustomizeFragment &&
                             !parentFragmentManager.isStateSaved) {
                             navigate(ScreenIds.BATTERY_TROLL_SETUP, android.os.Bundle().apply {
                                 putString("troll_artwork", artwork)
@@ -350,6 +351,7 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
         if (conceptBatteries.none { it.optString("id") == selectedBatteryId }) {
             trollDraft = trollDraft.copy(batteryArtwork = conceptBatteries.firstOrNull()?.toString().orEmpty())
         }
+        binding.root.setBackgroundColor(android.graphics.Color.WHITE)
         binding.featureContent.setPadding(0, dp(8), 0, 0)
         binding.featureToolbar.setPadding(dp(19), dp(16), dp(19), dp(10))
         binding.featureTitle.textSize = 22f
@@ -587,7 +589,7 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
         panel.findViewById<View>(R.id.customize_notch).setOnClickListener { navigate(ScreenIds.NOTCH) }
         panel.findViewById<View>(R.id.customize_troll).setOnClickListener { navigate(ScreenIds.BATTERY_TROLL) }
         panel.findViewById<View>(R.id.customize_pet).setOnClickListener { navigate(ScreenIds.PET) }
-        panel.findViewById<View>(R.id.customize_status_card).setOnClickListener { navigate(ScreenIds.STATUS_BAR) }
+        panel.findViewById<View>(R.id.customize_status_card).setOnClickListener { navigate(ScreenIds.STICKER_MORE) }
         panel.findViewById<View>(R.id.customize_charge).setOnClickListener { navigate(ScreenIds.ANIMATION) }
         panel.findViewById<View>(R.id.customize_wallpaper).setOnClickListener { navigate(ScreenIds.WALLPAPER) }
         panel.findViewById<View>(R.id.customize_date).setOnClickListener { choose("Date format", listOf("Default", "MM/dd", "dd/MM", "EEE, MMM d"), "date_format") }

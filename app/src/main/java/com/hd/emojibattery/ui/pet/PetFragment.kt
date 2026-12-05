@@ -302,7 +302,8 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
             .also { it.submit(categories, prefs.getString("pet_category", categories.firstOrNull().orEmpty()).takeIf { it in categories } ?: categories.firstOrNull().orEmpty()) }
         if (cat.adapter !== categoryAdapter) cat.adapter = categoryAdapter
         val grid = panel.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.pet_grid)
-        if (browse) configureBrowseViewport(panel, grid)
+        // Keep the page scrollable outside the bounded, independently scrolling catalog.
+        grid.isNestedScrollingEnabled = true
         if (grid.layoutManager == null) grid.layoutManager = GridLayoutManager(requireContext(), 3)
         adapter = ((grid.adapter as? CatalogAdapter) ?: CatalogAdapter(nativeAdInterval = 9, petStyle = true, selection = if (choosingPet) ({ pendingPetId }) else null, onSelected = { item ->
             if (choosingPet) {
@@ -341,7 +342,7 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
                         }
                     }
                 } else entries
-                it.submit(if (basePet) displayed.take(15) else displayed) }
+                it.submit(displayed) }
         if (grid.adapter !== adapter) grid.adapter = adapter
         if (com.hd.emojibattery.BuildConfig.UI_TEST_MODE && screen == ScreenIds.PET_STATE_3 &&
             prefs.getStringSet("selected_pets", emptySet()).isNullOrEmpty() && !prefs.getBoolean("preview_pet_state_seeded", false)) {
@@ -407,37 +408,6 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
         }
         lastBoundState = petState()
         lastOverlayPermission = (requireActivity() as com.hd.emojibattery.MainActivity).hasOverlayPermissions()
-    }
-
-    private fun configureBrowseViewport(panel: View, grid: androidx.recyclerview.widget.RecyclerView) {
-        val content = binding.featureContent
-        val scroll = binding.featureScroll
-        // Browse has one scrolling surface; the controls stay above the catalog.
-        if (content.parent === scroll) {
-            val host = scroll.parent as android.view.ViewGroup
-            scroll.removeView(content)
-            host.addView(content, host.indexOfChild(scroll) + 1,
-                androidx.constraintlayout.widget.ConstraintLayout.LayoutParams(0, 0).apply {
-                    topToTop = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-                    bottomToBottom = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-                    startToStart = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-                    endToEnd = androidx.constraintlayout.widget.ConstraintLayout.LayoutParams.PARENT_ID
-                })
-        }
-        scroll.isVisible = false
-        content.setPaddingRelative(content.paddingStart, content.paddingTop, content.paddingEnd, 0)
-        panel.layoutParams = android.widget.LinearLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-        panel.setPaddingRelative(panel.paddingStart, panel.paddingTop, panel.paddingEnd, 0)
-        val hero = panel.findViewById<View>(R.id.pet_hero)
-        (hero.layoutParams as android.widget.LinearLayout.LayoutParams).apply {
-            height = 0
-            weight = 1f
-        }
-        hero.requestLayout()
-        grid.layoutParams = android.widget.LinearLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-        grid.isNestedScrollingEnabled = false
     }
 
     private fun choose(title: String, values: List<String>, key: String) {

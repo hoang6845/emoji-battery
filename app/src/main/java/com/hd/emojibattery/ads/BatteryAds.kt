@@ -104,6 +104,9 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
 
     fun prepare(screen: String) {
         if (!enabled()) return
+        if (screen in setOf(S.GESTURE, S.GESTURE_STATE_2, S.GESTURE_ACTION, S.GESTURE_ACTION_STATE_2)) {
+            ads.preloadNativeManagement.load(activity, "native_medium_gesture")
+        }
         BatteryAdPlacements.native(screen)?.let { key ->
             if (key !in oneShotConsumed && prepared.add(key)) {
                 ads.preloadNativeManagement.load(activity, key)
@@ -528,22 +531,27 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
     }
 
     /** Cached compact native, owned only for the lifetime of this dialog window. */
-    fun bindPopup(dialog: android.app.Dialog, includeNative: Boolean = true, reserveNativeSpace: Boolean = false) {
+    fun bindPopup(dialog: android.app.Dialog, includeNative: Boolean = true, reserveNativeSpace: Boolean = false,
+                  placement: String = "emoji_native_pop_up") {
         val decor = dialog.window?.decorView ?: return
         var ad: NativeAd? = null
         var attached = false
-        val key = "emoji_native_pop_up"
+        val key = placement
+        // Use one resolved layout for both the skeleton and the creative.
+        val layout = ads.resolveNativeLayoutRes(activity, key).takeIf { it != 0 }
+            ?: if (key == "native_medium_gesture") tpt.dev.monetization.R.layout.battery_native_medium
+            else tpt.dev.monetization.R.layout.battery_native_list
         var callback: ((NativeAd?) -> Unit)? = null
-        // Prepare the Adjustment skeleton before the sheet's first measurement.
+        // Prepare the skeleton before the sheet's first measurement.
         val reservedHost = if (reserveNativeSpace) dialog.findViewById<FrameLayout>(R.id.discard_native_host) else null
-        val preparedView = if (reservedHost != null && includeNative && enabled()) {
+        val preparedView = if (reservedHost != null && includeNative && enabled() && ads.isConfiguredPlacementEnabled(key)) {
             ViewNativeAd(activity).apply {
-                setLayoutNativeAd(tpt.dev.monetization.R.layout.battery_native_list)
+                setLayoutNativeAd(layout)
                 reservedHost.layoutParams = reservedHost.layoutParams.apply {
-                    height = (212 * activity.resources.displayMetrics.density).toInt()
+                    height = android.view.ViewGroup.LayoutParams.WRAP_CONTENT
                 }
                 reservedHost.visibility = View.VISIBLE
-                reservedHost.addView(this, FrameLayout.LayoutParams(-1, -1))
+                reservedHost.addView(this, FrameLayout.LayoutParams(-1, -2))
             }
         } else null
         fun attach() {
@@ -557,14 +565,14 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
                     hide(androidx.core.view.WindowInsetsCompat.Type.navigationBars())
                 }
             }
-            if (!includeNative || !enabled()) {
+            if (!includeNative || !enabled() || !ads.isConfiguredPlacementEnabled(key)) {
                 reservedHost?.visibility = View.GONE
                 return
             }
             val root = dialog.findViewById<android.view.ViewGroup>(android.R.id.content) ?: return
             val cardHost = dialog.findViewById<FrameLayout>(R.id.discard_native_host)
             val adView = preparedView ?: ViewNativeAd(activity).apply {
-                setLayoutNativeAd(tpt.dev.monetization.R.layout.battery_native_list)
+                setLayoutNativeAd(layout)
             }
             if (cardHost != null) {
                 cardHost.visibility = View.VISIBLE
@@ -580,7 +588,7 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
                 root.addView(wrapper)
             }
             fun populateCached(): Boolean {
-                if (!dialog.isShowing || !attached || !enabled()) return false
+                if (!dialog.isShowing || !attached || !enabled() || !ads.isConfiguredPlacementEnabled(key)) return false
                 val native = ads.preloadNativeManagement.getNativeAd(key, removeAfterGet = true) ?: return false
                 ad = native
                 adView.populate(native)
@@ -615,7 +623,7 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
     }
 
     fun unlock(fragment: Fragment, itemId: String, onUnlocked: () -> Unit) {
-        if (SessionUnlocks.contains(itemId) || PremiumManager.INSTANCE.isSubscribed() || BuildConfig.UI_TEST_MODE) {
+        if (ContentRewards.contains(activity, itemId) || SessionUnlocks.contains(itemId) || PetUnlocks.contains(activity, itemId) || PremiumManager.INSTANCE.isSubscribed() || BuildConfig.UI_TEST_MODE) {
             onUnlocked(); return
         }
         if (busy) return
@@ -655,6 +663,7 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
             cancelOpportunity = null
             if (earned) {
                 SessionUnlocks.add(itemId)
+                if (PetUnlocks.isPet(activity, itemId)) PetUnlocks.add(activity, itemId)
                 suppressInterUntil = SystemClock.elapsedRealtime() + 2000L
                 owner.lifecycleScope.launch { owner.lifecycle.withResumed { onUnlocked() } }
             } else if (!presented) unavailable()
@@ -681,7 +690,11 @@ class BatteryAds(private val activity: androidx.appcompat.app.AppCompatActivity)
                 reload = false, shouldShow = eligible,
                 onAdPresenting = { presented = true; handler.removeCallbacks(timeout); loading.dismiss() },
                 onAdShowed = { presented = true; handler.removeCallbacks(timeout); loading.dismiss() },
-                onRewarded = { earned = true },
+                onRewarded = {
+                    earned = true
+                    ContentRewards.record(activity, itemId)
+                    if (PetUnlocks.isPet(activity, itemId)) PetUnlocks.add(activity, itemId)
+                },
                 onAdClosed = { finish() }, onLoadFailed = { finish() })
         }
     }
@@ -706,15 +719,30 @@ object SessionUnlocks {
     fun contains(id: String) = id in ids
     fun add(id: String) { ids.add(id) }
     fun isLocked(context: android.content.Context, id: String): Boolean {
-        if (PremiumManager.INSTANCE.isSubscribed() || contains(id)) return false
-        val data = com.hd.emojibattery.data.AppContentRepository.get(context).snapshot()
-        for (key in data.keys()) {
-            val list = data.optJSONArray(key) ?: continue
-            for (i in 0 until list.length()) {
-                val item = list.optJSONObject(i) ?: continue
-                if (item.optString("id") == id) return !item.optBoolean("free", true)
-            }
-        }
-        return false
+        if (PremiumManager.INSTANCE.isSubscribed() || PetUnlocks.contains(context, id)) return false
+        if (PetUnlocks.isPet(context, id)) return true
+        if (contains(id)) return false
+        return com.hd.emojibattery.data.AppContentRepository.get(context).isCatalogItemLocked(id)
+    }
+}
+
+/** Pet rewards survive process restarts; slots never require a reward. */
+object PetUnlocks {
+    @Volatile private var unlockedIds: Set<String>? = null
+    private fun prefs(context: android.content.Context) =
+        context.applicationContext.getSharedPreferences("pet_unlocks", android.content.Context.MODE_PRIVATE)
+    private fun ids(context: android.content.Context): Set<String> = unlockedIds ?: synchronized(this) {
+        unlockedIds ?: prefs(context).all.filterValues { it == true }.keys.toSet().also { unlockedIds = it }
+    }
+    fun contains(context: android.content.Context, id: String) = id in ids(context)
+    @Synchronized fun add(context: android.content.Context, id: String) {
+        val current = ids(context)
+        if (id in current) return
+        // Retain the existing durable format so previous unlocks need no migration.
+        prefs(context).edit().putBoolean(id, true).apply()
+        unlockedIds = current + id
+    }
+    fun isPet(context: android.content.Context, id: String): Boolean {
+        return com.hd.emojibattery.data.AppContentRepository.get(context).isPetId(id)
     }
 }

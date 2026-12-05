@@ -24,8 +24,16 @@ class UnlockItemSheet(private val activity: androidx.appcompat.app.AppCompatActi
     init {
         setContentView(R.layout.dialog_battery_unlock)
         window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        findViewById<TextView>(R.id.unlock_premium_label).apply {
+            addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+                val textWidth = paint.measureText(text.toString())
+                val start = (width - textWidth) / 2f
+                paint.shader = android.graphics.LinearGradient(start, height.toFloat(), start + textWidth, 0f,
+                    intArrayOf(0xff8565ff.toInt(), 0xff6545f5.toInt()), null, android.graphics.Shader.TileMode.CLAMP)
+            }
+        }
         findViewById<View>(R.id.unlock_watch).setOnClickListener { dismiss(); onWatch() }
-        findViewById<TextView>(R.id.unlock_premium).setOnClickListener { dismiss(); onPremium() }
+        findViewById<View>(R.id.unlock_premium).setOnClickListener { dismiss(); onPremium() }
         findViewById<View>(R.id.unlock_close).setOnClickListener { dismiss() }
     }
     override fun show() {

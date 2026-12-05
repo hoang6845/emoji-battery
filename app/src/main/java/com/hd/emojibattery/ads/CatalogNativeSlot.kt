@@ -23,24 +23,46 @@ class CatalogNativeSlot(context: android.content.Context) : FrameLayout(context)
     private var owner: LifecycleOwner? = null
     private var visibleVisit = false
     private var generation = 0
+    private var startScheduled = false
+    private var adView: ViewNativeAd? = null
+    private var visibilityScheduled = false
+    private val visibilityCheck = Runnable {
+        visibilityScheduled = false
+        checkVisibility()
+    }
+    private val startVisibleVisit = Runnable {
+        startScheduled = false
+        checkVisibility(startLoad = true)
+    }
+    private val deferStart = Runnable { if (startScheduled) post(startVisibleVisit) }
     private val rect = Rect()
-    private val scroll = ViewTreeObserver.OnScrollChangedListener { checkVisibility() }
-    private val layout = ViewTreeObserver.OnGlobalLayoutListener { checkVisibility() }
+    private fun scheduleVisibilityCheck() {
+        if (!visibilityScheduled) {
+            visibilityScheduled = true
+            postOnAnimation(visibilityCheck)
+        }
+    }
+    private val scroll = ViewTreeObserver.OnScrollChangedListener { scheduleVisibilityCheck() }
+    private val layout = ViewTreeObserver.OnGlobalLayoutListener { scheduleVisibilityCheck() }
     private fun allowed() = !com.hd.emojibattery.BuildConfig.UI_TEST_MODE &&
         manager.canRequestAds && manager.isGlobalAdsEnabled() && manager.isConfiguredPlacementEnabled(key) &&
         !PremiumManager.INSTANCE.isSubscribed()
 
     init {
         layoutParams = androidx.recyclerview.widget.RecyclerView.LayoutParams(-1, heightPx())
-        skeleton()
     }
 
     private fun heightPx() = (212 * resources.displayMetrics.density).roundToInt()
     private fun skeleton() {
-        removeAllViews()
-        addView(ViewNativeAd(context).apply {
-            setLayoutNativeAd(tpt.dev.monetization.R.layout.battery_native_list)
-        }, LayoutParams(-1, -1))
+        val view = adView ?: run {
+            val created = ViewNativeAd(context)
+            created.setLayoutNativeAd(tpt.dev.monetization.R.layout.battery_native_list)
+            this@CatalogNativeSlot.addView(created, LayoutParams(-1, -1))
+            adView = created
+            created
+        }
+        view.visibility = View.VISIBLE
+        view.showLoading()
     }
 
     override fun onAttachedToWindow() {
@@ -49,20 +71,39 @@ class CatalogNativeSlot(context: android.content.Context) : FrameLayout(context)
         owner?.lifecycle?.addObserver(this)
         viewTreeObserver.addOnScrollChangedListener(scroll)
         viewTreeObserver.addOnGlobalLayoutListener(layout)
-        post { checkVisibility() }
+        scheduleVisibilityCheck()
     }
 
-    private fun checkVisibility() {
-        val reservedHeight = if (allowed()) heightPx() else 0
+    private fun checkVisibility(startLoad: Boolean = false) {
+        val enabled = allowed()
+        val reservedHeight = if (enabled) heightPx() else 0
         if (layoutParams.height != reservedHeight) layoutParams = layoutParams.apply { height = reservedHeight }
 
         val active = isAttachedToWindow && isShown && getGlobalVisibleRect(rect) && rect.height() > 0 &&
             owner?.lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED) == true
-        if (!active || !allowed()) {
+        if (!active || !enabled) {
+            removeCallbacks(startVisibleVisit)
+            startScheduled = false
             if (visibleVisit) release()
             return
         }
         if (visibleVisit) return
+        val recycler = generateSequence(parent) { it.parent }
+            .filterIsInstance<androidx.recyclerview.widget.RecyclerView>().firstOrNull()
+        if (recycler != null && recycler.scrollState != androidx.recyclerview.widget.RecyclerView.SCROLL_STATE_IDLE) {
+            removeCallbacks(startVisibleVisit)
+            startScheduled = true
+            postDelayed(startVisibleVisit, 80L)
+            return
+        }
+        // Let RecyclerView draw its data before inflating the ad layout or calling the SDK.
+        if (!startLoad) {
+            if (!startScheduled) {
+                startScheduled = true
+                postOnAnimation(deferStart)
+            }
+            return
+        }
         visibleVisit = true
         skeleton()
         val host = generateSequence(context) { (it as? android.content.ContextWrapper)?.baseContext }
@@ -72,35 +113,42 @@ class CatalogNativeSlot(context: android.content.Context) : FrameLayout(context)
             if (token != generation || !visibleVisit || !allowed()) return@result
             val creative = manager.preloadNativeManagement.getNativeAd(key, removeAfterGet = true) ?: return@result
             ad = creative
-            (getChildAt(0) as ViewNativeAd).populate(creative)
+            adView?.populate(creative)
         }
         callback = result
-        // No previous creative/cache is reused for a new visible visit.
-        manager.preloadNativeManagement.remove(key)
+        // Consuming transfers ownership. Do not cancel the shared placement request:
+        // another visible slot may already be waiting for it.
         owner?.let { manager.preloadNativeManagement.loadForOwner(host, key, it, result) }
     }
 
-    private fun release(resetView: Boolean = true) {
+    private fun release() {
+        removeCallbacks(deferStart)
+        removeCallbacks(startVisibleVisit)
+        startScheduled = false
         visibleVisit = false
         generation++
         callback?.let { manager.preloadNativeManagement.cancelLoadCallback(key, it) }
         callback = null
         ad?.destroy()
         ad = null
-        if (resetView) skeleton()
+        adView?.visibility = View.INVISIBLE
     }
 
     override fun onResume(owner: LifecycleOwner) { checkVisibility() }
     override fun onPause(owner: LifecycleOwner) { release() }
     override fun onDestroy(owner: LifecycleOwner) { release() }
     override fun onDetachedFromWindow() {
-        viewTreeObserver.removeOnScrollChangedListener(scroll)
-        viewTreeObserver.removeOnGlobalLayoutListener(layout)
+        removeCallbacks(visibilityCheck)
+        visibilityScheduled = false
+        if (viewTreeObserver.isAlive) {
+            viewTreeObserver.removeOnScrollChangedListener(scroll)
+            viewTreeObserver.removeOnGlobalLayoutListener(layout)
+        }
         owner?.lifecycle?.removeObserver(this)
         owner = null
         // Children are already being detached by ViewGroup. Removing them here would
         // dispatch a second detach to the same child hierarchy.
-        release(resetView = false)
+        release()
         super.onDetachedFromWindow()
     }
 }

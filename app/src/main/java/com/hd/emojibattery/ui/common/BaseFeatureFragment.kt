@@ -152,9 +152,10 @@ abstract class BaseFeatureFragment<VM : BaseViewModel> :
 
     private var discardDialog: android.app.Dialog? = null
     private val featureDialogs = mutableListOf<android.app.Dialog>()
-    protected fun trackDialog(dialog: android.app.Dialog, nativeAds: Boolean = false, reserveNativeSpace: Boolean = false) {
+    protected fun trackDialog(dialog: android.app.Dialog, nativeAds: Boolean = false, reserveNativeSpace: Boolean = false,
+                              nativePlacement: String = "emoji_native_pop_up") {
         featureDialogs.add(dialog)
-        (requireActivity() as MainActivity).batteryAds.bindPopup(dialog, nativeAds, reserveNativeSpace)
+        (requireActivity() as MainActivity).batteryAds.bindPopup(dialog, nativeAds, reserveNativeSpace, nativePlacement)
     }
     override fun onDestroyView() {
         featureDialogs.forEach { it.dismiss() }
@@ -183,6 +184,22 @@ abstract class BaseFeatureFragment<VM : BaseViewModel> :
     override fun onResume() {
         super.onResume()
         (requireActivity() as MainActivity).updateEnableControls()
+        if (_binding != null) {
+            fun refresh(adapter: androidx.recyclerview.widget.RecyclerView.Adapter<*>?) {
+                when (adapter) {
+                    is CatalogAdapter -> adapter.refreshAccess(requireContext())
+                    is androidx.recyclerview.widget.ConcatAdapter -> adapter.adapters.forEach { refresh(it) }
+                }
+            }
+            fun visit(view: View) {
+                if (view is androidx.recyclerview.widget.RecyclerView) {
+                    refresh(view.adapter)
+                    return
+                }
+                if (view is android.view.ViewGroup) for (i in 0 until view.childCount) visit(view.getChildAt(i))
+            }
+            visit(binding.root)
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {

@@ -15,7 +15,7 @@ object BatteryAdsConfig {
     private const val PREFS = "battery_ads_config"
     private const val KEY = "ads_config"
     private const val FETCH_TIMEOUT_MS = 10_000L
-    var splashLoadingTimeMs = 9_000L
+    var splashLoadingTimeMs = 15_000L
         private set
     var collapseIntervalMs = 15_000L
         private set
@@ -61,7 +61,7 @@ object BatteryAdsConfig {
         val raw = remote ?: cached ?: context.assets.open("ads_config.json").bufferedReader().use { it.readText() }
         val snapshot = parse(raw)
         if (remote != null) prefs.edit().putString(KEY, raw).apply()
-        splashLoadingTimeMs = snapshot.preloadLoadingTime(9_000L).coerceAtLeast(9_000L)
+        splashLoadingTimeMs = snapshot.preloadLoadingTime(15_000L).coerceAtLeast(15_000L)
         collapseIntervalMs = JSONObject(raw).optJSONObject("configs")
             ?.optLong("collapse_expand_interval_seconds", 15)?.coerceIn(0, 3600)?.times(1000) ?: 15_000L
         interInAppIntervalMs = JSONObject(raw).optJSONObject("configs")

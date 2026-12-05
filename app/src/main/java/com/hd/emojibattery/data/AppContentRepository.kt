@@ -37,6 +37,39 @@ class AppContentRepository private constructor(context: Context) {
     private val observers = mutableSetOf<() -> Unit>()
     val isLoading: Boolean get() = refreshRunning
 
+    private data class ItemAccessIndex(
+        val source: JSONObject,
+        val petIds: Set<String>,
+        val locked: Map<String, Boolean>
+    )
+    @Volatile private var itemAccessIndex: ItemAccessIndex? = null
+
+    // Published catalogs are replaced on refresh. Index that instance once instead
+    // of copying/serializing the entire catalog for every card's lock badge.
+    private fun accessIndex(): ItemAccessIndex {
+        val source = if (com.hd.emojibattery.BuildConfig.UI_TEST_MODE) PreviewContent.create() else content
+        itemAccessIndex?.takeIf { it.source === source }?.let { return it }
+        return synchronized(this) {
+            itemAccessIndex?.takeIf { it.source === source } ?: run {
+                val pets = mutableSetOf<String>()
+                val locked = linkedMapOf<String, Boolean>()
+                for (key in source.keys()) {
+                    val list = source.optJSONArray(key) ?: continue
+                    for (i in 0 until list.length()) {
+                        val item = list.optJSONObject(i) ?: continue
+                        val id = item.optString("id")
+                        if (key == "pets") pets.add(id)
+                        if (id !in locked) locked[id] = !item.optBoolean("free", true)
+                    }
+                }
+                ItemAccessIndex(source, pets, locked).also { itemAccessIndex = it }
+            }
+        }
+    }
+
+    fun isPetId(id: String): Boolean = id in accessIndex().petIds
+    fun isCatalogItemLocked(id: String): Boolean = accessIndex().locked[id] ?: false
+
     /** UI observers are owned by the started view, never retained after onStop. */
     fun observe(observer: () -> Unit) { synchronized(this) { observers.add(observer) } }
     fun removeObserver(observer: () -> Unit) { synchronized(this) { observers.remove(observer) } }

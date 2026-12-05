@@ -94,7 +94,7 @@ open class HomeFragment<VM : HomeViewModel> : BaseFeatureFragment<VM>() {
             }).also { it.submit(categories, chosen) }
         if (categoriesRecycler.adapter !== categoryAdapter) categoriesRecycler.adapter =
             categoryAdapter
-        itemsAdapter = (itemsAdapter ?: CatalogAdapter(onSelected = { item ->
+        itemsAdapter = (itemsAdapter ?: CatalogAdapter(nativeAdInterval = if (screen == ScreenIds.HOME) 9 else null, rewardGate = { _, next -> next() }, onSelected = { item ->
             val args = Bundle().apply { putString("content_id", item.id) }
             navigate(ScreenIds.BATTERY_STYLE_PREVIEW, args)
         }, onFavorite = { item ->

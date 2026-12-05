@@ -29,6 +29,7 @@ data class CatalogEntry(
 
 class CatalogAdapter(
     private val onSelected: (CatalogEntry) -> Unit,
+    private val rewardGate: ((CatalogEntry, () -> Unit) -> Unit)? = null,
     private val onFavorite: (CatalogEntry) -> Unit = {},
     private val cardHeight: Int? = 109,
     private val petStyle: Boolean = false,
@@ -43,31 +44,40 @@ class CatalogAdapter(
     private val showEditBadge: Boolean = false,
     private val onEdit: ((CatalogEntry) -> Unit)? = null,
     private val showNativeAd: Boolean = true,
+    private val nativeAdInterval: Int? = null,
     private val imagePaddingDp: Int = 0,
     @androidx.annotation.LayoutRes private val itemLayoutRes: Int = com.hd.emojibattery.R.layout.item_catalog_card
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-    private val differ = androidx.recyclerview.widget.AsyncListDiffer(object : androidx.recyclerview.widget.ListUpdateCallback {
-        override fun onInserted(position: Int, count: Int) = notifyDataSetChanged()
-        override fun onRemoved(position: Int, count: Int) = notifyDataSetChanged()
-        override fun onMoved(fromPosition: Int, toPosition: Int) = notifyDataSetChanged()
-        override fun onChanged(position: Int, count: Int, payload: Any?) {
-            for (index in position until position + count) notifyItemChanged(adapterPosition(index), payload)
-        }
-    },
-        androidx.recyclerview.widget.AsyncDifferConfig.Builder(object : androidx.recyclerview.widget.DiffUtil.ItemCallback<CatalogEntry>() {
-            override fun areItemsTheSame(old: CatalogEntry, new: CatalogEntry) = old.id == new.id
-            override fun areContentsTheSame(old: CatalogEntry, new: CatalogEntry) = old == new
-            override fun getChangePayload(old: CatalogEntry, new: CatalogEntry): Any? =
-                if (old.copy(favorite = new.favorite) == new) favoritePayload else null
-        }).build())
+    private val favoritePayload = Any()
+    private val differ = androidx.recyclerview.widget.AsyncListDiffer(this, CatalogRows.diff(favoritePayload))
     private var previousSpans: androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup? = null
     private var installedSpans: androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup? = null
     private var adAfter = 0
-    private val hasAd get() = adAfter > 0 && !tpt.dev.monetization.common.premium.PremiumManager.INSTANCE.isSubscribed()
     private var lastPremium = tpt.dev.monetization.common.premium.PremiumManager.INSTANCE.isSubscribed()
-    fun isAdPosition(position: Int) = hasAd && position == minOf(adAfter, entries.size)
-    private fun dataPosition(position: Int) = if (hasAd && position > minOf(adAfter, entries.size)) position - 1 else position
-    private fun adapterPosition(position: Int) = if (hasAd && position >= adAfter) position + 1 else position
+    fun isAdPosition(position: Int) = differ.currentList.getOrNull(position)?.entry == null &&
+        position in differ.currentList.indices
+    private var indexedRows: List<CatalogRow>? = null
+    private var indexedEntries = emptyList<CatalogEntry>()
+    private var adapterPositions = IntArray(0)
+    private fun indexRows() {
+        val rows = differ.currentList
+        if (indexedRows === rows) return
+        val entries = ArrayList<CatalogEntry>()
+        val positions = ArrayList<Int>()
+        rows.forEachIndexed { position, row -> row.entry?.let {
+            entries.add(it)
+            positions.add(position)
+        } }
+        indexedEntries = entries
+        adapterPositions = positions.toIntArray()
+        indexedRows = rows
+    }
+    private fun adapterPosition(position: Int): Int { indexRows(); return adapterPositions[position] }
+    private fun submitRows() {
+        val ads = adAfter > 0 && !lastPremium
+        val rows = CatalogRows.build(submittedEntries, if (ads) adAfter else 0, nativeAdInterval)
+        differ.submitList(rows) { refreshSelection() }
+    }
     override fun onAttachedToRecyclerView(recyclerView: RecyclerView) {
         super.onAttachedToRecyclerView(recyclerView)
         val ids = setOf(com.hd.emojibattery.R.id.home_grid, com.hd.emojibattery.R.id.pet_grid,
@@ -75,8 +85,9 @@ class CatalogAdapter(
             com.hd.emojibattery.R.id.charging_grid, com.hd.emojibattery.R.id.troll_catalog)
         val grid = recyclerView.layoutManager as? androidx.recyclerview.widget.GridLayoutManager
         if (showNativeAd && grid != null && recyclerView.id in ids) {
-            adAfter = grid.spanCount
-            notifyDataSetChanged()
+            nativeAdInterval?.let { require(it > 0) }
+            adAfter = if (nativeAdInterval != null) 3 else grid.spanCount
+            submitRows()
             val previous = grid.spanSizeLookup
             previousSpans = previous
             val lookup = object : androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
@@ -99,31 +110,48 @@ class CatalogAdapter(
     }
     override fun getItemViewType(position: Int) = if (isAdPosition(position)) 1 else 0
     private class AdHolder(view: android.view.View) : RecyclerView.ViewHolder(view)
-    private val entries: List<CatalogEntry> get() = differ.currentList
+    private val entries: List<CatalogEntry> get() { indexRows(); return indexedEntries }
     private var submittedEntries = emptyList<CatalogEntry>()
     private val selectionPayload = Any()
-    private val favoritePayload = Any()
+    private val accessPayload = Any()
+    private val widthPayload = Any()
+    private val boundLocks = mutableMapOf<String, Boolean>()
     // Resolve preference/JSON-backed selection once per update, not for every tile bind.
     private var selectedId: String? = null
     fun updateHorizontalCardWidth(width: Int) {
         if (width <= 0 || cardWidth == width) return
         cardWidth = width
-        notifyDataSetChanged()
+        notifyItemRangeChanged(0, itemCount, widthPayload)
     }
     fun submit(items: List<CatalogEntry>) {
         val premium = tpt.dev.monetization.common.premium.PremiumManager.INSTANCE.isSubscribed()
-        if (premium != lastPremium) {
-            lastPremium = premium
-            notifyDataSetChanged()
-        }
-        if (submittedEntries == items) { refreshSelection(); return }
+        val premiumChanged = premium != lastPremium
+        lastPremium = premium
+        if (submittedEntries == items && !premiumChanged) { refreshSelection(); return }
         submittedEntries = items.toList()
-        differ.submitList(submittedEntries) { refreshSelection() }
+        submitRows()
     }
 
     fun updateFavorite(id: String, favorite: Boolean) {
         if (submittedEntries.none { it.id == id && it.favorite != favorite }) return
         submit(submittedEntries.map { if (it.id == id) it.copy(favorite = favorite) else it })
+    }
+
+    private fun locked(context: android.content.Context, item: CatalogEntry) =
+        if (petStyle) !tpt.dev.monetization.common.premium.PremiumManager.INSTANCE.isSubscribed() &&
+            !com.hd.emojibattery.ads.PetUnlocks.contains(context, item.id)
+        else item.locked && !com.hd.emojibattery.ads.SessionUnlocks.contains(item.id) &&
+            !tpt.dev.monetization.common.premium.PremiumManager.INSTANCE.isSubscribed()
+
+    fun refreshAccess(context: android.content.Context) {
+        submit(submittedEntries)
+        entries.forEachIndexed { index, item ->
+            val value = locked(context, item)
+            if (boundLocks.containsKey(item.id) && boundLocks[item.id] != value) {
+                boundLocks[item.id] = value
+                notifyItemChanged(adapterPosition(index), accessPayload)
+            }
+        }
     }
 
     fun refreshSelection() {
@@ -166,18 +194,20 @@ class CatalogAdapter(
         }
         return Holder(binding)
     }
-    override fun getItemCount() = entries.size + if (hasAd) 1 else 0
+    override fun getItemCount() = differ.currentList.size
     fun positionOf(id: String): Int = entries.indexOfFirst { it.id == id }.let { if (it < 0) it else adapterPosition(it) }
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-        if (holder is Holder) holder.bind(entries[dataPosition(position)])
+        if (holder is Holder) differ.currentList.getOrNull(position)?.entry?.let { holder.bind(it) }
     }
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
         if (holder !is Holder) return
-        val position = dataPosition(position)
-        if (payloads.isNotEmpty() && payloads.all { it === selectionPayload || it === favoritePayload }) {
-            if (payloads.any { it === selectionPayload }) holder.bindSelection(entries[position])
-            if (payloads.any { it === favoritePayload }) holder.bindFavorite(entries[position])
-        } else holder.bind(entries[position])
+        val item = differ.currentList.getOrNull(position)?.entry ?: return
+        if (payloads.isNotEmpty() && payloads.all { it === selectionPayload || it === favoritePayload || it === accessPayload || it === widthPayload }) {
+            if (payloads.any { it === selectionPayload }) holder.bindSelection(item)
+            if (payloads.any { it === favoritePayload }) holder.bindFavorite(item)
+            if (payloads.any { it === accessPayload }) holder.bindAccess(item)
+            if (payloads.any { it === widthPayload }) holder.bindWidth()
+        } else holder.bind(item)
     }
     override fun onViewRecycled(holder: RecyclerView.ViewHolder) {
         if (holder is Holder) holder.clear()
@@ -215,6 +245,10 @@ class CatalogAdapter(
                 else if (item.favorite) "Remove favorite" else "Add favorite"
         }
         fun bind(item: CatalogEntry) {
+            bindWidth()
+            bindContent(item)
+        }
+        fun bindWidth() {
             // Horizontal rows can share the responsive column width of a grid.
             if (binding.root.layoutParams.width > 0) {
                 val width = (cardWidth * binding.root.resources.displayMetrics.density).toInt()
@@ -222,18 +256,20 @@ class CatalogAdapter(
                     binding.root.layoutParams = binding.root.layoutParams.apply { this.width = width }
                 }
             }
+        }
+        fun bindAccess(item: CatalogEntry) {
+            val value = locked(binding.root.context, item)
+            boundLocks[item.id] = value
+            binding.catalogLock.visibility = if (value) android.view.View.VISIBLE else android.view.View.GONE
+        }
+        private fun bindContent(item: CatalogEntry) {
             bindSelection(item)
             binding.catalogEdit.visibility = if (showEditBadge) android.view.View.VISIBLE else android.view.View.GONE
             binding.catalogEdit.setOnClickListener {
-                val position = bindingAdapterPosition.let { if (it == RecyclerView.NO_POSITION) it else dataPosition(it) }
-                if (position != RecyclerView.NO_POSITION) {
-                    onEdit?.invoke(entries[position]) ?: binding.root.performClick()
-                }
+                val entry = differ.currentList.getOrNull(bindingAdapterPosition)?.entry ?: return@setOnClickListener
+                onEdit?.invoke(entry) ?: binding.root.performClick()
             }
-            val locked = item.locked &&
-                !com.hd.emojibattery.ads.SessionUnlocks.contains(item.id) &&
-                !tpt.dev.monetization.common.premium.PremiumManager.INSTANCE.isSubscribed()
-            binding.catalogLock.visibility = if (locked) android.view.View.VISIBLE else android.view.View.GONE
+            bindAccess(item)
             binding.catalogName.text = item.name
             binding.catalogEmoji.text = if (com.hd.emojibattery.BuildConfig.UI_TEST_MODE) "" else item.emoji
             binding.catalogEmoji.visibility = android.view.View.VISIBLE
@@ -284,9 +320,8 @@ class CatalogAdapter(
             clear()
             binding.catalogImage.visibility = android.view.View.GONE
             binding.root.setOnClickListener {
-                val position = bindingAdapterPosition.let { if (it == RecyclerView.NO_POSITION) it else dataPosition(it) }
-                if (position != RecyclerView.NO_POSITION) {
-                    val chosen = entries[position]
+                val chosen = differ.currentList.getOrNull(bindingAdapterPosition)?.entry
+                if (chosen != null) {
                     val host = generateSequence(binding.root.context) { (it as? android.content.ContextWrapper)?.baseContext }
                         .filterIsInstance<com.hd.emojibattery.MainActivity>().firstOrNull()
                     val fragment = host?.supportFragmentManager?.findFragmentById(com.hd.emojibattery.R.id.main_container)
@@ -297,16 +332,17 @@ class CatalogAdapter(
                         }
                         refreshSelection()
                     }
-                    // Pet selection checks slot access before requesting the item reward.
-                    if (!petStyle && host != null && fragment != null && chosen.locked) {
+                    // Unlock the chosen pet before changing the pending selection.
+                    if (rewardGate != null) rewardGate.invoke(chosen, select)
+                    else if (host != null && fragment != null &&
+                        (if (petStyle) com.hd.emojibattery.ads.SessionUnlocks.isLocked(binding.root.context, chosen.id) else chosen.locked)) {
                         host.batteryAds.unlock(fragment, chosen.id, select)
                     } else select()
                 }
             }
             bindFavorite(item)
             binding.catalogFavorite.setOnClickListener {
-                val position = bindingAdapterPosition.let { if (it == RecyclerView.NO_POSITION) it else dataPosition(it) }
-                if (position != RecyclerView.NO_POSITION) onFavorite(entries[position])
+                differ.currentList.getOrNull(bindingAdapterPosition)?.entry?.let(onFavorite)
             }
             if (item.imageUrl.isNotBlank()) RemoteImageLoader.load(binding.root.context, item.imageUrl, binding.catalogImage, binding.catalogEmoji)
         }

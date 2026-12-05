@@ -15,6 +15,7 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
     private var notchDraft = android.os.Bundle()
     private var appliedNotchStyle = 0
     private val notchPreviewOwner = Any()
+    private var stoppedPreferences: Map<String, *>? = null
 
     private fun updateNotchPreview() {
         if (!isResumed || screen !in setOf(ScreenIds.NOTCH, ScreenIds.NOTCH_EXIT)) return
@@ -91,7 +92,7 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
         notchDraft = savedInstanceState?.getBundle("notch_draft_sizes") ?: android.os.Bundle()
         trollDraft = (savedInstanceState?.getSerializable("troll_draft") as? com.hd.emojibattery.runtime.TrollBatteryConfig)
             ?: com.hd.emojibattery.runtime.TrollBatteryConfig.read(prefs).let { config ->
-                config.copy(batteryArtwork = if (arguments?.containsKey("troll_artwork") == true) "" else config.batteryArtwork,
+                config.copy(batteryArtwork = arguments?.getString("troll_battery_artwork") ?: if (arguments?.containsKey("troll_artwork") == true) "" else config.batteryArtwork,
                     artwork = arguments?.getString("troll_artwork") ?: config.artwork,
                     random = if (screen == ScreenIds.TROLL_SETUP_2) true else config.random)
             }
@@ -144,6 +145,7 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
     }
 
     override fun onStop() {
+        stoppedPreferences = prefs.all
         trollBatteryReceiver?.let { requireContext().unregisterReceiver(it) }
         trollBatteryReceiver = null
         super.onStop()
@@ -151,7 +153,7 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
 
     override fun onResume() {
         super.onResume()
-        if (_binding != null && !trollEditor) bindFeature()
+        if (_binding != null && !trollEditor && stoppedPreferences?.let { it != prefs.all } == true) bindFeature()
         updateNotchPreview()
         if (trollEditor) {
             updateTrollPreview()
@@ -255,6 +257,20 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
             val adapter = (grid.adapter as? com.hd.emojibattery.ui.common.CatalogAdapter)
                 .takeIf { grid.tag == catalogKey }
                 ?: com.hd.emojibattery.ui.common.CatalogAdapter(showFavorite = false,
+                    rewardGate = { entry, next ->
+                        val chosen = com.hd.emojibattery.runtime.AppliedContent.find(requireContext(), catalogKey, entry.id)
+                        fun parsed(value: String) = runCatching { org.json.JSONObject(value) }.getOrNull()
+                        val emoji = if (grid.id == R.id.troll_battery_styles) parsed(trollDraft.artwork) else chosen
+                        val battery = if (grid.id == R.id.troll_battery_styles) chosen else if (trollEditor) parsed(trollDraft.batteryArtwork)
+                            else catalog().array(catalogKey).let { raw ->
+                                (0 until (raw?.length() ?: 0)).mapNotNull { raw?.optJSONObject(it) }.firstOrNull {
+                                    it.optBoolean("isBattery", it.optBoolean("isBatery", false)) &&
+                                        it.optString("category") == emoji?.optString("category")
+                                }
+                            }
+                        if (trollEditor) com.hd.emojibattery.ads.ContentRewards.trollItem(this, entry.id, next)
+                        else com.hd.emojibattery.ads.ContentRewards.troll(this, emoji, battery, next)
+                    },
                     selection = if (trollEditor) ({
                         runCatching { org.json.JSONObject(if (grid.id == R.id.troll_battery_styles) trollDraft.batteryArtwork else trollDraft.artwork).optString("id") }.getOrNull()
                     }) else null, onSelected = onSelected)
@@ -307,6 +323,13 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
                             !parentFragmentManager.isStateSaved) {
                             navigate(ScreenIds.BATTERY_TROLL_SETUP, android.os.Bundle().apply {
                                 putString("troll_artwork", artwork)
+                                val emoji = runCatching { org.json.JSONObject(artwork) }.getOrNull()
+                                val raw = catalog().array(key)
+                                val battery = (0 until (raw?.length() ?: 0)).mapNotNull { raw?.optJSONObject(it) }.firstOrNull {
+                                    it.optBoolean("isBattery", it.optBoolean("isBatery", false)) &&
+                                        it.optString("category") == emoji?.optString("category")
+                                }
+                                putString("troll_battery_artwork", battery?.toString())
                             })
                         }
                     }
@@ -622,7 +645,7 @@ open class CustomizeFragment<VM : CustomizeViewModel> : BaseFeatureFragment<VM>(
             }
             sheet.setContentView(content)
             sheet.setOnShowListener { sheet.behavior.state = com.google.android.material.bottomsheet.BottomSheetBehavior.STATE_EXPANDED }
-            trackDialog(sheet); sheet.show()
+            trackDialog(sheet, nativeAds = true, reserveNativeSpace = true, nativePlacement = "native_medium_gesture"); sheet.show()
         }
         gestureActions.forEachIndexed { index, id ->
             panel.findViewById<View>(id).setOnClickListener {

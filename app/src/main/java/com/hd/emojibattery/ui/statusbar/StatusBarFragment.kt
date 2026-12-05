@@ -572,9 +572,13 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
         )
         sections.forEachIndexed { index, (gridId, moreId, destination) ->
             val samples = panel.findViewById<androidx.recyclerview.widget.RecyclerView>(gridId)
-            samples.layoutManager =
+            if (samples.layoutManager == null) samples.layoutManager =
                 LinearLayoutManager(requireContext(), LinearLayoutManager.HORIZONTAL, false)
-            samples.adapter = CatalogAdapter(
+            val sampleAdapter = (samples.adapter as? CatalogAdapter) ?: CatalogAdapter(
+                rewardGate = if (index in 1..2) ({ item, next ->
+                    com.hd.emojibattery.ads.ContentRewards.status(this,
+                        listOf("emojis", "only_battery", "only_emoji_icon", "stickers", "backgrounds")[index], item.id, next)
+                }) else null,
                 onSelected = { item ->
                     if (index == 3) {
                         navigate(ScreenIds.ADD_STICKER, android.os.Bundle().apply { putString("content_id", item.id) })
@@ -600,7 +604,9 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                         requireContext(),
                         listOf("emoji", "battery_component", "emotion", "animation", "background")[index]
                     )?.optString("id")
-                }).also {
+                })
+            if (samples.adapter !== sampleAdapter) samples.adapter = sampleAdapter
+            sampleAdapter.also {
                 it.submit(
                     catalog().array(
                         listOf(
@@ -731,7 +737,16 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
             ?: GridLayoutManager(requireContext(), columns).also { grid.layoutManager = it }
         manager.spanCount = columns
         val reusableAdapter = (grid.adapter as? CatalogAdapter).takeIf { grid.tag == tab }
-        grid.adapter = (reusableAdapter ?: CatalogAdapter(
+        val catalogAdapter = (reusableAdapter ?: CatalogAdapter(
+            nativeAdInterval = if (screen == ScreenIds.STATUS_MORE_BATTERY_1) 9 else null,
+            rewardGate = if (tab == "Battery" || (tab == "Emotion" && emotionSource == "only_emoji_icon")) ({ item, next ->
+                val source = when (tab) {
+                    "Battery" -> "only_battery"
+                    "Emotion" -> emotionSource
+                    else -> "emojis"
+                }
+                com.hd.emojibattery.ads.ContentRewards.status(this, source, item.id, next)
+            }) else null,
             selection = {
                 selectionDraft.getString("applied_${when {
                     tab == "Battery" -> "battery_component"
@@ -787,6 +802,7 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
                 )
             })
         }
+        if (grid.adapter !== catalogAdapter) grid.adapter = catalogAdapter
         grid.tag = tab
         if (tab == "Battery" && reusableAdapter == null) scrollToSelectedBattery(grid, values)
         if (screen == ScreenIds.STATUS_MORE_EMOJI || screen == ScreenIds.STATUS_MORE_BATTERY_1 || screen == ScreenIds.STATUS_MORE_BATTERY_2) {
@@ -1358,16 +1374,13 @@ open class StatusBarFragment<VM : StatusBarViewModel> : BaseFeatureFragment<VM>(
         val categories = panel.findViewById<LinearLayout>(R.id.status_picker_category_items)
         categories.removeAllViews()
         val legacyNames = listOf("Naruto", "BTS", "One Piece", "Halloween", "Undertale", "Pokemon", "Mario", "Sonic", "LOL", "Character", "Marvel", "Attach on Titan", "SpongerBob", "Rick & Morty", "Anime Star", "Stitch", "Bleach", "Geshin Impact", "Horror and Creppypasta", "Loopy")
-        val names = catalog().array(source).let { raw -> (0 until (raw?.length() ?: 0)).mapNotNull { raw?.optJSONObject(it)?.optString("category") }.filter { it.isNotBlank() }.distinct() }.ifEmpty { legacyNames }
+        val raw = catalog().array(source)
+        val categoryById = (0 until (raw?.length() ?: 0)).mapNotNull { raw?.optJSONObject(it) }
+            .associate { it.optString("id") to it.optString("category") }
+        val names = categoryById.values.filter { it.isNotBlank() }.distinct().ifEmpty { legacyNames }
         val selected = prefs.getString("status_picker_category_$source", names.first()) ?: names.first()
         fun showCategory(name: String, alphabetical: Boolean = false) {
-            val raw = catalog().array(source)
-            val matches = values.filter { entry ->
-                (0 until (raw?.length() ?: 0)).any { index ->
-                    val item = raw?.optJSONObject(index)
-                    item != null && item.optString("id") == entry.id && item.optString("category").equals(name, true)
-                }
-            }
+            val matches = values.filter { categoryById[it.id].equals(name, true) }
             // Legacy battery sources have no category metadata; retain their available artwork.
             val items = matches.ifEmpty { values }
             (grid.adapter as? CatalogAdapter)?.submit((if (alphabetical) items.sortedBy { it.name.lowercase() } else items).map {

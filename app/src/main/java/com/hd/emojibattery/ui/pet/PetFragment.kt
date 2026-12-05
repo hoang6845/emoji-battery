@@ -23,6 +23,12 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
     private var categoryPickerOpen = false
     private var pendingPetId: String? = null
     private var autoPetHandled = false
+    private var lastBoundState: Map<String, *>? = null
+    private var lastOverlayPermission: Boolean? = null
+    private fun petState() = prefs.all.filterKeys {
+        it.startsWith("pet_") || it.startsWith("favorite:pets:") || it.startsWith("fav_") ||
+            it == "selected_pets" || it == "applied_pets"
+    }
     // Reward and permission results may arrive after navigation or state saving.
     private fun canHandlePetAction(): Boolean = isAdded && _binding != null &&
         !parentFragmentManager.isStateSaved && activity?.let { !it.isFinishing && !it.isDestroyed } == true
@@ -43,9 +49,19 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
         editor.putString("pet_slot_ids", org.json.JSONArray(slots).toString())
             .putStringSet("selected_pets", slots.filter { it.isNotBlank() }.toSet())
     }
+    override fun onDestroyView() {
+        _binding?.root?.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.pet_grid)?.adapter = null
+        adapter = null
+        lastBoundState = null
+        lastOverlayPermission = null
+        super.onDestroyView()
+    }
     override fun onResume() {
         super.onResume()
-        if (_binding != null) bindFeature()
+        if (_binding != null) {
+            val permission = (requireActivity() as com.hd.emojibattery.MainActivity).hasOverlayPermissions()
+            if (lastBoundState != petState() || lastOverlayPermission != permission) bindFeature()
+        }
         if (!autoPetHandled) arguments?.getString("apply_pet_id")?.let { id ->
             autoPetHandled = true
             pendingPetId = id
@@ -86,19 +102,6 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
         } else bindFeature()
     }
 
-    private fun slotUnlocked(index: Int): Boolean = index == 0 ||
-        com.hd.emojibattery.BuildConfig.UI_TEST_MODE ||
-        tpt.dev.monetization.common.premium.PremiumManager.INSTANCE.isSubscribed() ||
-        prefs.getBoolean("pet_slot_unlocked_$index", false) || petSlots().getOrNull(index)?.isNotBlank() == true
-
-    private fun unlockSlot(index: Int, next: () -> Unit) {
-        if (!canHandlePetAction()) return
-        (requireActivity() as com.hd.emojibattery.MainActivity).batteryAds.unlock(this, "pet_slot_$index") {
-            prefs.edit().putBoolean("pet_slot_unlocked_$index", true).apply()
-            if (canHandlePetAction()) next()
-        }
-    }
-
     private fun confirmPetSelection() {
         if (!canHandlePetAction()) return
         val id = pendingPetId ?: return
@@ -109,7 +112,6 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
         val index = arguments?.getInt("pet_slot_index", -1)?.takeIf { it in selected.indices }
             ?: selected.indexOfFirst { it.isBlank() }
         if (index < 0) { toast("Remove a pet first (maximum 6)"); return }
-        if (!slotUnlocked(index)) { unlockSlot(index, ::confirmPetSelection); return }
         if (com.hd.emojibattery.ads.SessionUnlocks.isLocked(requireContext(), id)) {
             (requireActivity() as com.hd.emojibattery.MainActivity).batteryAds.unlock(this, id, ::confirmPetSelection)
             return
@@ -302,7 +304,7 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
         val grid = panel.findViewById<androidx.recyclerview.widget.RecyclerView>(R.id.pet_grid)
         if (choosingPet) configureBrowseViewport(panel, grid)
         if (grid.layoutManager == null) grid.layoutManager = GridLayoutManager(requireContext(), 3)
-        adapter = ((grid.adapter as? CatalogAdapter) ?: CatalogAdapter(petStyle = true, selection = if (choosingPet) ({ pendingPetId }) else null, onSelected = { item ->
+        adapter = ((grid.adapter as? CatalogAdapter) ?: CatalogAdapter(nativeAdInterval = 9, petStyle = true, selection = if (choosingPet) ({ pendingPetId }) else null, onSelected = { item ->
             if (choosingPet) {
                 pendingPetId = item.id
                 panel.findViewById<View>(R.id.pet_browse_apply).apply { isEnabled = true; alpha = 1f }
@@ -351,9 +353,11 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
         panel.findViewById<android.widget.TextView>(R.id.pet_slots_title).text = "Get Your Pet (${selectedPets.count { it.isNotBlank() }}/6)"
         for (index in 0 until (if (basePet) slots.childCount else 0)) {
             val slot = slots.getChildAt(index) as android.widget.FrameLayout
+            val id = selectedPets.getOrNull(index)?.takeIf { it.isNotBlank() }
+            if (slot.tag == id.orEmpty()) continue
+            slot.tag = id.orEmpty()
             for (child in 0 until slot.childCount) (slot.getChildAt(child) as? android.widget.ImageView)?.let { com.hd.emojibattery.runtime.MediaAssets.clear(it) }
             slot.removeAllViews()
-            val id = selectedPets.getOrNull(index)?.takeIf { it.isNotBlank() }
             val density = resources.displayMetrics.density
             fun dp(value: Int) = (value * density).toInt()
             slot.setBackgroundResource(if (id == null) R.drawable.bg_pet_slot else R.drawable.bg_pet_selected)
@@ -362,9 +366,8 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
                 slot.addView(art, android.widget.FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(8), dp(8), dp(8), dp(8)) })
                 petsById[id]?.let { pet -> com.hd.emojibattery.runtime.MediaAssets.load(art, com.hd.emojibattery.runtime.PetMedia.frames(pet, "walk", 100).firstOrNull().orEmpty()) }
             }
-            val lockedSlot = !slotUnlocked(index)
             val icon = android.widget.ImageView(requireContext()).apply {
-                setImageResource(if (lockedSlot) R.drawable.ic_ads_lock else if (id == null) R.drawable.figma_pet_add else R.drawable.figma_pet_remove)
+                setImageResource(if (id == null) R.drawable.figma_pet_add else R.drawable.figma_pet_remove)
                 scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
             }
             slot.addView(icon, android.widget.FrameLayout.LayoutParams(dp(44), dp(44), if (id == null) android.view.Gravity.CENTER else android.view.Gravity.TOP or android.view.Gravity.END))
@@ -373,12 +376,12 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
                 val choosePet = {
                     navigate(ScreenIds.PET_MORE, android.os.Bundle().apply { putString("preselected_pet_id", id); putInt("pet_slot_index", index) })
                 }
-                if (lockedSlot) unlockSlot(index, choosePet) else choosePet()
+                choosePet()
             }
             if (id != null) {
                 icon.contentDescription = "Remove ${petsById[id]?.optString("name") ?: "pet"}"
                 icon.setOnClickListener {
-                    val updated = selectedPets.toMutableList().apply { this[index] = "" }
+                    val updated = petSlots().toMutableList().apply { this[index] = "" }
                     val applied = runCatching { org.json.JSONArray(prefs.getString("applied_pets", "[]")) }.getOrDefault(org.json.JSONArray())
                     val remaining = org.json.JSONArray()
                     for (i in 0 until applied.length()) applied.optJSONObject(i)?.let { pet ->
@@ -402,6 +405,8 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
             panel.findViewById<android.widget.TextView>(R.id.pet_apply).text = if (screen == ScreenIds.PET_RATING) "Done" else "Your pet is ready — Continue"
             panel.findViewById<View>(R.id.pet_apply).setOnClickListener { navigate(if (screen == ScreenIds.PET_RATING) ScreenIds.HOME else ScreenIds.PET_RATING) }
         }
+        lastBoundState = petState()
+        lastOverlayPermission = (requireActivity() as com.hd.emojibattery.MainActivity).hasOverlayPermissions()
     }
 
     private fun configureBrowseViewport(panel: View, grid: androidx.recyclerview.widget.RecyclerView) {
@@ -446,11 +451,10 @@ open class PetFragment<VM : PetViewModel> : BaseFeatureFragment<VM>() {
     private fun applyPet(selectedIds: List<String>? = null, onApplied: () -> Unit = { bindFeature() }) {
         if (!canHandlePetAction()) return
         val slotsToApply = selectedIds ?: petSlots()
-        val lockedIndex = slotsToApply.indices.firstOrNull { index ->
-            slotsToApply[index].isNotBlank() && !slotUnlocked(index)
-        } ?: -1
-        if (lockedIndex >= 0) {
-            unlockSlot(lockedIndex) {
+        val lockedPet = slotsToApply.firstOrNull { it.isNotBlank() &&
+            com.hd.emojibattery.ads.SessionUnlocks.isLocked(requireContext(), it) }
+        if (lockedPet != null) {
+            (requireActivity() as com.hd.emojibattery.MainActivity).batteryAds.unlock(this, lockedPet) {
                 if (canHandlePetAction()) applyPet(selectedIds, onApplied)
             }
             return

@@ -1,7 +1,7 @@
 {
   "configs": {
     "enable": true,
-    "loading_time": 9000,
+    "loading_time": 15000,
     "use_inter_splash_on_resume": false,
     "inter_high_preload_only": false,
     "two_floor_placements": [],
@@ -225,6 +225,13 @@
         "enable": true,
         "reload": true
       }
+    },
+    "native_medium_gesture": {
+      "ordered_priority_ads": "native_medium_gesture",
+      "placement_config": {
+        "enable": true,
+        "reload": true
+      }
     }
   },
   "ad_items": {
@@ -379,6 +386,14 @@
         "layout_res": "battery_native_mini",
         "should_reload": true
       }
+    },
+    "native_medium_gesture": {
+      "unit": "native_medium_gesture",
+      "enable": true,
+      "native_config": {
+        "layout_res": "battery_native_medium",
+        "should_reload": true
+      }
     }
   },
   "ad_units": {
@@ -526,6 +541,13 @@
       {
         "network": "admob",
         "unit_id": "ca-app-pub-5698123608094343/9814217669",
+        "enable": true
+      }
+    ],
+    "native_medium_gesture": [
+      {
+        "network": "admob",
+        "unit_id": "ca-app-pub-5698123608094343/6171932657",
         "enable": true
       }
     ]

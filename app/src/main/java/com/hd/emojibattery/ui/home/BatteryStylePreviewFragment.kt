@@ -43,9 +43,7 @@ class BatteryStylePreviewFragment : BaseFeatureFragment<HomeViewModel>() {
                     putString("content_id", id)
                     putString("content_source", "battery_styles")
                 }) }
-                if (com.hd.emojibattery.ads.SessionUnlocks.isLocked(requireContext(), id)) {
-                    (requireActivity() as com.hd.emojibattery.MainActivity).batteryAds.unlock(this@BatteryStylePreviewFragment, id, proceed)
-                } else proceed()
+                com.hd.emojibattery.ads.ContentRewards.status(this@BatteryStylePreviewFragment, "battery_styles", id, proceed)
             }
         }
     }

@@ -41,6 +41,14 @@ open class LibraryFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
     private var deleteDialog: android.app.Dialog? = null
     private var pendingDelete = false
     private var renderedTab = -1
+    private val selectionPayload = Any()
+    private var deleteButton: TextView? = null
+    private var allSelection: CheckBox? = null
+    private var updatingSelection = false
+    private var savedFavorites: Map<String, *>? = null
+    private var renderedNativeAds = false
+    private var renderedPremium = false
+    private fun favoritesState() = prefs.all.filterKeys { it.startsWith("favorite:") || it.startsWith("fav_") }
     private val sources = listOf(listOf("battery_styles", "themes", "animations", "charging_animations", "wallpapers"), listOf("only_emoji_icon", "emojis", "emotions"), listOf("stickers"), listOf("pets"))
     private fun px(value: Int) = (value * resources.displayMetrics.density).toInt()
     private fun shape(color: String, radius: Int) = GradientDrawable().apply { setColor(Color.parseColor(color)); cornerRadius = px(radius).toFloat() }
@@ -65,8 +73,17 @@ open class LibraryFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
         outState.putBoolean("library_delete_pending", pendingDelete || deleteDialog?.isShowing == true)
         super.onSaveInstanceState(outState)
     }
-    override fun onResume() { super.onResume(); if (panel != null) render() }
-    override fun onDestroyView() { panel = null; deleteDialog = null; renderedTab = -1; super.onDestroyView() }
+    override fun onResume() {
+        super.onResume()
+        if (panel != null && (savedFavorites != favoritesState() || renderedPremium !=
+                tpt.dev.monetization.common.premium.PremiumManager.INSTANCE.isSubscribed())) render()
+    }
+    override fun onDestroyView() {
+        panel?.findViewWithTag<RecyclerView>("library_grid")?.adapter = null
+        panel = null; deleteDialog = null; deleteButton = null; allSelection = null
+        savedFavorites = null; renderedTab = -1
+        super.onDestroyView()
+    }
     override fun bindFeature() {
         binding.featureToolbar.isVisible = false
         binding.featureScroll.isVisible = false
@@ -78,6 +95,11 @@ open class LibraryFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
     }
     private fun render() {
         val root = panel ?: return
+        savedFavorites = favoritesState()
+        renderedPremium = tpt.dev.monetization.common.premium.PremiumManager.INSTANCE.isSubscribed()
+        renderedNativeAds = tab in listOf(0, 3) && !renderedPremium
+        deleteButton = null
+        allSelection = null
         items = sources[tab].flatMap { source -> catalog().array(source).toCatalogEntries { Favorites.contains(prefs, source, it) }
             .filter { it.favorite }.map { SavedItem(source, it) } }
         selected.retainAll(items.map { it.key }.toSet())
@@ -154,24 +176,48 @@ open class LibraryFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
                 isSaveEnabled = false
                 isChecked = items.isNotEmpty() && items.all { it.key in selected }
                 setOnCheckedChangeListener { _, checked ->
+                    if (updatingSelection) return@setOnCheckedChangeListener
+                    val previous = selected.toSet()
                     if (checked) selected.addAll(items.map { it.key }) else selected.clear()
-                    render()
+                    updateSelection(previous)
                 }
+                allSelection = this
             },LinearLayout.LayoutParams(px(93),-1))
             row.addView(View(requireContext()),LinearLayout.LayoutParams(0,1,1f))
-            action("Delete (${selected.size})",R.drawable.figma_library_trash,128,true) {showDelete()}.apply { isEnabled=selected.isNotEmpty();alpha=if(isEnabled)1f else .5f }
+            deleteButton = action("Delete (${selected.size})",R.drawable.figma_library_trash,128,true) {showDelete()}.apply { isEnabled=selected.isNotEmpty();alpha=if(isEnabled)1f else .5f }
         }
+        val nativeAds = renderedNativeAds
+        fun isAd(position: Int) = nativeAds && position >= 3 && (position - 3) % 10 == 0
         val grid=RecyclerView(requireContext()).apply {
             tag = "library_grid"
-            layoutManager=GridLayoutManager(context,3);setPadding(px(14),0,px(14),px(14));clipToPadding=false
-            adapter=object:RecyclerView.Adapter<LibraryHolder>() {
-                override fun getItemCount()=items.size
-                override fun onCreateViewHolder(parent:ViewGroup, type:Int):LibraryHolder {
+            layoutManager=GridLayoutManager(context,3).apply {
+                spanSizeLookup = object : GridLayoutManager.SpanSizeLookup() {
+                    override fun getSpanSize(position: Int) = if (isAd(position)) 3 else 1
+                }
+            };setPadding(px(14),0,px(14),px(14));clipToPadding=false
+            adapter=object:RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+                override fun getItemCount()=items.size + if (nativeAds && items.size >= 3) 1 + (items.size - 3) / 9 else 0
+                override fun getItemViewType(position: Int) = if (isAd(position)) 1 else 0
+                override fun onCreateViewHolder(parent:ViewGroup, type:Int):RecyclerView.ViewHolder {
+                    if (type == 1) return object : RecyclerView.ViewHolder(com.hd.emojibattery.ads.CatalogNativeSlot(parent.context)) {}
                     val card=FrameLayout(parent.context).apply {background=shape("#F8F7FD",15);clipToOutline=true;layoutParams=RecyclerView.LayoutParams(-1,px(109)).apply {setMargins(px(4),px(4),px(4),px(10))} }
                     return LibraryHolder(card)
                 }
-                override fun onBindViewHolder(holder:LibraryHolder,position:Int) {holder.bind(items[position])}
-                override fun onViewRecycled(holder:LibraryHolder) {com.hd.emojibattery.data.RemoteImageLoader.clear(holder.art)}
+                override fun onBindViewHolder(holder:RecyclerView.ViewHolder,position:Int) {
+                    if (holder is LibraryFragment<*>.LibraryHolder) {
+                        val adsBefore = if (nativeAds && position > 3) 1 + (position - 4) / 10 else 0
+                        items.getOrNull(position - adsBefore)?.let { holder.bind(it) }
+                    }
+                }
+                override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int, payloads: MutableList<Any>) {
+                    if (holder is LibraryFragment<*>.LibraryHolder && payloads.isNotEmpty() && payloads.all { it === selectionPayload }) {
+                        val adsBefore = if (nativeAds && position > 3) 1 + (position - 4) / 10 else 0
+                        items.getOrNull(position - adsBefore)?.let { holder.bindSelection(it) }
+                    } else onBindViewHolder(holder, position)
+                }
+                override fun onViewRecycled(holder:RecyclerView.ViewHolder) {
+                    if (holder is LibraryFragment<*>.LibraryHolder) com.hd.emojibattery.data.RemoteImageLoader.clear(holder.art)
+                }
             }
         }
         root.addView(grid,LinearLayout.LayoutParams(-1,0,1f).apply {if(!editing)topMargin=px(17)})
@@ -181,6 +227,20 @@ open class LibraryFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
             showDelete()
         }
     }
+    private fun updateSelection(previous: Set<String>) {
+        val grid = panel?.findViewWithTag<RecyclerView>("library_grid")
+        val ads = renderedNativeAds
+        items.forEachIndexed { index, item ->
+            if ((item.key in previous) != (item.key in selected)) {
+                val before = if (ads && index >= 3) 1 + (index - 3) / 9 else 0
+                grid?.adapter?.notifyItemChanged(index + before, selectionPayload)
+            }
+        }
+        deleteButton?.apply { text = "Delete (${selected.size})"; isEnabled = selected.isNotEmpty(); alpha = if (isEnabled) 1f else .5f }
+        updatingSelection = true
+        allSelection?.isChecked = items.isNotEmpty() && items.all { it.key in selected }
+        updatingSelection = false
+    }
     private inner class LibraryHolder(val card:FrameLayout):RecyclerView.ViewHolder(card) {
         val art=ImageView(requireContext()).apply {scaleType=ImageView.ScaleType.FIT_CENTER}
         val mark=ImageView(requireContext())
@@ -188,12 +248,15 @@ open class LibraryFragment<VM : StickerViewModel> : BaseFeatureFragment<VM>() {
         fun bind(item:SavedItem) {
             com.hd.emojibattery.data.RemoteImageLoader.clear(art)
             if(item.entry.imageUrl.isNotBlank())com.hd.emojibattery.data.RemoteImageLoader.load(card.context,item.entry.imageUrl,art,null)
+            bindSelection(item)
+            card.setOnClickListener {if(editing){val previous = selected.toSet();if(!selected.add(item.key))selected.remove(item.key);updateSelection(previous)} else open(item)}
+        }
+        fun bindSelection(item: SavedItem) {
             mark.isVisible=editing
             mark.setImageResource(if(item.key in selected)R.drawable.figma_library_checked else 0)
             mark.background=if(item.key in selected)null else shape("#E5D9FF",5)
             card.isSelected=item.key in selected
             card.contentDescription=item.entry.name + if(editing) if(card.isSelected) ", selected" else ", not selected" else ""
-            card.setOnClickListener {if(editing){if(!selected.add(item.key))selected.remove(item.key);render()} else open(item)}
         }
     }
     private fun open(item:SavedItem) {

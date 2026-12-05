@@ -183,6 +183,8 @@ class ViewNativeAd : FrameLayout {
             .start()
     }
 
+    fun showLoading() { skeleton?.showSkeleton() }
+
     fun populate(nativeAd: NativeAd) {
         if (nativeAdViewLayout is NativeAdView) {
             skeleton?.showOriginal()

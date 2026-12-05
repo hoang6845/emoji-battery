@@ -54,12 +54,17 @@ object NativeAdCalculator {
         val iconContainerVisibility = iconContainer?.let {
             initialVisibility.getOrPut(it) { it.visibility }
         }
-        if (nativeAd.icon == null) {
-            nativeAdView.iconView?.visibility = View.GONE
+        val iconDrawable = nativeAd.icon?.drawable
+        if (iconDrawable == null) {
+            // Only medium creatives collapse a missing icon. Full creatives retain
+            // their icon placeholder and geometry, including on a reused view.
+            val missingIconVisibility = if (nativeAdView.tag == "native_medium") View.GONE else View.VISIBLE
+            nativeAdView.iconView?.visibility = missingIconVisibility
             (nativeAdView.iconView as? ImageView)?.setImageDrawable(null)
-            iconContainer?.visibility = View.GONE
+            iconContainer?.visibility = if (missingIconVisibility == View.GONE) View.GONE
+                else iconContainerVisibility ?: View.VISIBLE
         } else {
-            (nativeAdView.iconView as? ImageView)?.setImageDrawable(nativeAd.icon?.drawable)
+            (nativeAdView.iconView as? ImageView)?.setImageDrawable(iconDrawable)
             nativeAdView.iconView?.visibility = View.VISIBLE
             iconContainer?.visibility = iconContainerVisibility ?: View.VISIBLE
         }

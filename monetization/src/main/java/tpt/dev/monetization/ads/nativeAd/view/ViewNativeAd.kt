@@ -1,6 +1,11 @@
 package tpt.dev.monetization.ads.nativeAd.view
 
 import android.content.Context
+import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.LayoutInflater
 import android.view.View
@@ -24,6 +29,15 @@ class ViewNativeAd : FrameLayout {
     private var nativeAdViewLayout: View? = null
     private var skeleton: Skeleton? = null
     private var isCollapsing = false
+    private val closeHandler = Handler(Looper.getMainLooper())
+    private var fullCreative: NativeAd? = null
+    private var closeRemainingMillis = 3000L
+    private var closeStartedAt: Long? = null
+    private var swipeAnimator: ObjectAnimator? = null
+    private val revealClose = Runnable {
+        pauseFullPresentation()
+        updateFullPresentation()
+    }
     var onCollapseStarted: (() -> Unit)? = null
     var onCollapsed: (() -> Unit)? = null
     /** The host can replace the expanded creative with a compact native using the same owner. */
@@ -94,6 +108,7 @@ class ViewNativeAd : FrameLayout {
     }
 
     fun setLayoutNativeAd(@LayoutRes newLayoutRes: Int) {
+        resetFullPresentation()
 
         if (nativeAdViewLayout != null) {
             binding?.viewFlipper?.removeAllViews()
@@ -143,9 +158,68 @@ class ViewNativeAd : FrameLayout {
     }
 
     private fun setupCollapseButton(root: View) {
+        if (root.tag == "native_full") {
+            root.findViewById<View>(R.id.iv_close)?.visibility = View.INVISIBLE
+            root.findViewById<View>(R.id.native_swipe_hand)?.visibility = View.INVISIBLE
+        }
         root.findViewById<View?>(R.id.iv_close)?.setOnClickListener {
             onCollapseRequested?.invoke() ?: collapseWithMoveDown()
         }
+    }
+
+    private fun resetFullPresentation() {
+        pauseFullPresentation()
+        fullCreative = null
+        closeRemainingMillis = 3000L
+    }
+
+    private fun pauseFullPresentation() {
+        closeHandler.removeCallbacks(revealClose)
+        closeStartedAt?.let {
+            closeRemainingMillis = (closeRemainingMillis - (SystemClock.uptimeMillis() - it)).coerceAtLeast(0L)
+        }
+        closeStartedAt = null
+        swipeAnimator?.cancel()
+        swipeAnimator = null
+    }
+
+    private fun updateFullPresentation() {
+        val root = nativeAdViewLayout ?: return
+        if (root.tag != "native_full" || fullCreative == null || !isAttachedToWindow ||
+            !isShown || windowVisibility != View.VISIBLE) return
+        root.findViewById<View>(R.id.iv_close)?.visibility =
+            if (closeRemainingMillis == 0L) View.VISIBLE else View.INVISIBLE
+        if (closeRemainingMillis > 0L && closeStartedAt == null) {
+            closeStartedAt = SystemClock.uptimeMillis()
+            closeHandler.postDelayed(revealClose, closeRemainingMillis)
+        }
+        root.findViewById<View>(R.id.native_swipe_hand)?.let { hand ->
+            hand.visibility = View.VISIBLE
+            if (swipeAnimator == null) {
+                // Leftward motion matches the existing forward Intro swipe.
+                val distance = 24f * resources.displayMetrics.density
+                swipeAnimator = ObjectAnimator.ofFloat(hand, View.TRANSLATION_X, distance, -distance).apply {
+                    duration = 1200L
+                    repeatCount = ValueAnimator.INFINITE
+                    start()
+                }
+            }
+        }
+    }
+
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        updateFullPresentation()
+    }
+
+    override fun onDetachedFromWindow() {
+        pauseFullPresentation()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (isVisible) updateFullPresentation() else pauseFullPresentation()
     }
 
     private fun collapseAd() {
@@ -183,9 +257,17 @@ class ViewNativeAd : FrameLayout {
             .start()
     }
 
-    fun showLoading() { skeleton?.showSkeleton() }
+    fun showLoading() {
+        resetFullPresentation()
+        nativeAdViewLayout?.takeIf { it.tag == "native_full" }?.let {
+            it.findViewById<View>(R.id.iv_close)?.visibility = View.INVISIBLE
+            it.findViewById<View>(R.id.native_swipe_hand)?.visibility = View.INVISIBLE
+        }
+        skeleton?.showSkeleton()
+    }
 
     fun populate(nativeAd: NativeAd) {
+        var populated = false
         if (nativeAdViewLayout is NativeAdView) {
             skeleton?.showOriginal()
             NativeAdCalculator.populateNativeAdView(
@@ -193,6 +275,7 @@ class ViewNativeAd : FrameLayout {
                 nativeAdViewLayout as NativeAdView
             )
             binding?.viewFlipper?.displayedChild = 0
+            populated = true
         }
         else if (nativeAdViewLayout is ViewGroup) {
             val viewGroup = nativeAdViewLayout as ViewGroup
@@ -201,10 +284,19 @@ class ViewNativeAd : FrameLayout {
                     skeleton?.showOriginal()
                     NativeAdCalculator.populateNativeAdView(nativeAd, child)
                     binding?.viewFlipper?.displayedChild = 0
+                    populated = true
                     break
                 }
             }
         } else {
+        }
+        if (populated && nativeAdViewLayout?.tag == "native_full") {
+            if (fullCreative !== nativeAd) {
+                resetFullPresentation()
+                fullCreative = nativeAd
+                nativeAdViewLayout?.findViewById<View>(R.id.iv_close)?.visibility = View.INVISIBLE
+            }
+            updateFullPresentation()
         }
     }
 

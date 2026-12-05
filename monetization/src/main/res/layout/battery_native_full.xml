@@ -2,6 +2,7 @@
 <com.google.android.libraries.ads.mobile.sdk.nativead.NativeAdView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:tag="native_full"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/adsBackground">
@@ -16,6 +17,7 @@
         <!-- Close / Collapsible Button -->
         <ImageView
             android:id="@+id/iv_close"
+            android:visibility="invisible"
             android:layout_width="30dp"
             android:layout_height="30dp"
             android:layout_marginTop="44dp"
@@ -34,7 +36,7 @@
             android:layout_marginHorizontal="40dp"
             app:cardCornerRadius="6dp"
             app:cardElevation="0dp"
-            app:layout_constraintBottom_toTopOf="@id/bottomCard"
+            app:layout_constraintBottom_toTopOf="@id/native_swipe_hint"
             app:layout_constraintDimensionRatio="1:1"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
@@ -48,6 +50,29 @@
                 android:layout_gravity="center" />
 
         </com.google.android.material.card.MaterialCardView>
+
+        <!-- Decorative navigation guide, outside the registered media and CTA. -->
+        <FrameLayout
+            android:id="@+id/native_swipe_hint"
+            android:layout_width="120dp"
+            android:layout_height="56dp"
+            android:clickable="false"
+            android:focusable="false"
+            android:layout_marginBottom="8dp"
+            app:layout_constraintBottom_toTopOf="@id/bottomCard"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toEndOf="parent">
+            <ImageView
+                android:id="@+id/native_swipe_hand"
+                android:layout_width="44dp"
+                android:layout_height="48dp"
+                android:layout_gravity="center"
+                android:clickable="false"
+                android:focusable="false"
+                android:visibility="invisible"
+                android:contentDescription="@string/native_swipe_to_continue"
+                android:src="@drawable/ic_native_swipe_hand" />
+        </FrameLayout>
 
         <!-- Ad Badge -->
 
